@@ -11,6 +11,7 @@ echo "    PHP     : $($PHP_BIN -v | head -n 1)"
 
 echo ">>> [2/5] Installing production Composer dependencies..."
 "$PHP_BIN" "$COMPOSER_BIN" install --no-dev --optimize-autoloader --no-interaction --prefer-dist
+"$PHP_BIN" artisan package:discover --ansi
 
 echo ">>> [3/5] Ensuring storage folders & symlinks (public/storage + sah/storage)..."
 mkdir -p storage/app/private/exports \
