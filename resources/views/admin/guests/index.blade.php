@@ -23,12 +23,19 @@
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-6 mb-6">
         {{-- Add Single Guest --}}
         <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5">
-            <h2 class="font-semibold text-sm text-slate-900 mb-3">Tambah Satu Tamu</h2>
+            <div class="flex items-center justify-between gap-2 mb-3">
+                <h2 class="font-semibold text-sm text-slate-900">Tambah Satu Tamu</h2>
+                <button type="button" onclick="pickSingleContact()"
+                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sage-50 border border-sage-200 text-sage-800 hover:bg-sage-600 hover:text-white text-xs font-semibold transition cursor-pointer">
+                    📱 Ambil dari Kontak
+                </button>
+            </div>
+            <input type="file" id="single-vcf-input" accept=".vcf,text/vcard,text/x-vcard" class="hidden" onchange="handleSingleVcfFile(event)">
             <form method="POST" action="{{ route('admin.invitations.guests.store', $invitation) }}" class="space-y-3">
                 @csrf
-                <input type="text" name="name" required placeholder="Nama Tamu (mis. Bapak Budi & Keluarga)"
+                <input type="text" id="guest-single-name" name="name" required placeholder="Nama Tamu (mis. Bapak Budi & Keluarga)"
                        class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-sage-600 focus:outline-none">
-                <input type="tel" name="phone" placeholder="No. WA opsional (mis. 628123456789)"
+                <input type="tel" id="guest-single-phone" name="phone" placeholder="No. WA opsional (08xxx / 628xxx)"
                        class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-sage-600 focus:outline-none">
                 <input type="text" name="group_label" placeholder="Grup opsional (Keluarga, Kantor, Kampus)"
                        class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-sage-600 focus:outline-none">
@@ -40,12 +47,25 @@
 
         {{-- Bulk Import --}}
         <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5">
-            <h2 class="font-semibold text-sm text-slate-900 mb-1">Impor Banyak Tamu Sekaligus</h2>
-            <p class="text-xs text-slate-500 mb-3">Satu tamu per baris. Format opsional dengan WA: <code>Nama Tamu | 628123456789</code></p>
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-1">
+                <h2 class="font-semibold text-sm text-slate-900">Impor Banyak Tamu Sekaligus</h2>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                    <button type="button" onclick="pickMultipleContacts()"
+                            class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sage-50 border border-sage-200 text-sage-800 hover:bg-sage-600 hover:text-white text-xs font-semibold transition cursor-pointer">
+                        📱 Ambil Banyak dari Kontak
+                    </button>
+                    <label for="bulk-vcf-input"
+                           class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 hover:bg-slate-200 text-xs font-medium transition cursor-pointer">
+                        📂 Impor .vcf
+                    </label>
+                    <input type="file" id="bulk-vcf-input" accept=".vcf,text/vcard,text/x-vcard" multiple class="hidden" onchange="handleBulkVcfFiles(event)">
+                </div>
+            </div>
+            <p class="text-xs text-slate-500 mb-3">Satu tamu per baris. Format opsional dengan WA: <code>Nama Tamu | 08123456789</code> (awalan 08 otomatis jadi 628).</p>
             <form method="POST" action="{{ route('admin.invitations.guests.bulk', $invitation) }}" class="space-y-3">
                 @csrf
-                <textarea name="raw_names" rows="4" required
-                          placeholder="Bapak Andi Wijaya | 6281211112222&#10;Ibu Dewi Lestari&#10;Alumni Fisika IPB 53"
+                <textarea id="guest-bulk-names" name="raw_names" rows="4" required
+                          placeholder="Bapak Andi Wijaya | 081211112222&#10;Ibu Dewi Lestari&#10;Alumni Fisika IPB 53"
                           class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-sage-600 focus:outline-none"></textarea>
                 <div class="flex flex-col sm:flex-row gap-3">
                     <input type="text" name="group_label" placeholder="Label grup untuk batch ini (opsional)"
@@ -235,3 +255,174 @@
         @endif
     </div>
 @endsection
+
+@push('scripts')
+<script>
+    function showGuestToast(message) {
+        const toast = document.getElementById('admin-toast');
+        if (!toast) return;
+        toast.textContent = message;
+        toast.classList.remove('hidden');
+        clearTimeout(window.__adminToast);
+        window.__adminToast = setTimeout(() => toast.classList.add('hidden'), 3500);
+    }
+
+    function normalizeIndoPhone(raw) {
+        if (!raw) return '';
+        const digits = String(raw).replace(/[^0-9]/g, '');
+        if (!digits) return '';
+        return digits.startsWith('0') ? '62' + digits.slice(1) : digits;
+    }
+
+    function hasContactPickerSupport() {
+        return ('contacts' in navigator) && ('ContactsManager' in window);
+    }
+
+    async function pickSingleContact() {
+        if (!hasContactPickerSupport()) {
+            showGuestToast('Browser ini belum mendukung Contact Picker langsung (hanya Android Chrome/Edge). Pilih file kontak .vcf sebagai gantinya.');
+            document.getElementById('single-vcf-input')?.click();
+            return;
+        }
+
+        try {
+            const contacts = await navigator.contacts.select(['name', 'tel'], { multiple: false });
+            if (!contacts || contacts.length === 0) return;
+
+            const contact = contacts[0];
+            const name = (contact.name && contact.name[0]) ? contact.name[0].trim() : '';
+            const phone = (contact.tel && contact.tel[0]) ? normalizeIndoPhone(contact.tel[0]) : '';
+
+            if (name) document.getElementById('guest-single-name').value = name;
+            if (phone) document.getElementById('guest-single-phone').value = phone;
+            showGuestToast('Kontak berhasil dimasukkan ke form!');
+        } catch (error) {
+            if (error?.name !== 'AbortError') {
+                showGuestToast('Gagal membaca kontak HP.');
+            }
+        }
+    }
+
+    async function pickMultipleContacts() {
+        if (!hasContactPickerSupport()) {
+            showGuestToast('Browser ini belum mendukung Contact Picker langsung (hanya Android Chrome/Edge). Pilih file kontak .vcf sebagai gantinya.');
+            document.getElementById('bulk-vcf-input')?.click();
+            return;
+        }
+
+        try {
+            const contacts = await navigator.contacts.select(['name', 'tel'], { multiple: true });
+            if (!contacts || contacts.length === 0) return;
+
+            const entries = contacts
+                .map(c => ({
+                    name: (c.name && c.name[0]) ? c.name[0].trim() : '',
+                    phone: (c.tel && c.tel[0]) ? normalizeIndoPhone(c.tel[0]) : '',
+                }))
+                .filter(c => c.name !== '');
+
+            appendContactsToBulkTextarea(entries);
+        } catch (error) {
+            if (error?.name !== 'AbortError') {
+                showGuestToast('Gagal membaca kontak HP.');
+            }
+        }
+    }
+
+    function appendContactsToBulkTextarea(entries) {
+        if (!entries.length) {
+            showGuestToast('Tidak ada nama kontak valid yang ditemukan.');
+            return;
+        }
+        const textarea = document.getElementById('guest-bulk-names');
+        const lines = entries.map(c => c.phone ? `${c.name} | ${c.phone}` : c.name);
+        const existing = textarea.value.trim();
+        textarea.value = existing ? existing + '\n' + lines.join('\n') : lines.join('\n');
+        textarea.focus();
+        showGuestToast(`${entries.length} kontak ditambahkan! Cek nama lalu klik "Impor Daftar Tamu".`);
+    }
+
+    function decodeQuotedPrintable(input) {
+        const unfolded = input.replace(/=\r?\n/g, '');
+        const bytes = [];
+        for (let i = 0; i < unfolded.length; i++) {
+            if (unfolded[i] === '=' && /^[0-9A-Fa-f]{2}$/.test(unfolded.slice(i + 1, i + 3))) {
+                bytes.push(parseInt(unfolded.slice(i + 1, i + 3), 16));
+                i += 2;
+            } else {
+                bytes.push(unfolded.charCodeAt(i));
+            }
+        }
+        try {
+            return new TextDecoder('utf-8').decode(new Uint8Array(bytes));
+        } catch (e) {
+            return unfolded;
+        }
+    }
+
+    function parseVcfText(text) {
+        // Unfold RFC 6350 folded lines
+        const normalized = text.replace(/\r\n/g, '\n').replace(/\n[ \t]/g, '');
+        const cards = normalized.split(/BEGIN:VCARD/i).slice(1);
+        const results = [];
+
+        cards.forEach(card => {
+            let name = '';
+            let phone = '';
+            const lines = card.split('\n');
+
+            for (const line of lines) {
+                const colonIdx = line.indexOf(':');
+                if (colonIdx === -1) continue;
+
+                const key = line.slice(0, colonIdx).toUpperCase();
+                let val = line.slice(colonIdx + 1).trim();
+
+                if (key.startsWith('FN') && !name) {
+                    if (key.includes('QUOTED-PRINTABLE')) {
+                        val = decodeQuotedPrintable(val);
+                    }
+                    name = val.replace(/\\,/g, ',').replace(/\\;/g, ';').trim();
+                } else if (key.startsWith('TEL') && !phone) {
+                    phone = normalizeIndoPhone(val);
+                }
+            }
+
+            if (name) {
+                results.push({ name, phone });
+            }
+        });
+
+        return results;
+    }
+
+    async function handleSingleVcfFile(event) {
+        const file = event.target.files?.[0];
+        event.target.value = '';
+        if (!file) return;
+
+        const contacts = parseVcfText(await file.text());
+        if (!contacts.length) {
+            showGuestToast('Tidak ada kontak valid di dalam file .vcf.');
+            return;
+        }
+        document.getElementById('guest-single-name').value = contacts[0].name;
+        if (contacts[0].phone) {
+            document.getElementById('guest-single-phone').value = contacts[0].phone;
+        }
+        showGuestToast(`Kontak "${contacts[0].name}" berhasil dimuat!`);
+    }
+
+    async function handleBulkVcfFiles(event) {
+        const files = Array.from(event.target.files || []);
+        event.target.value = '';
+        if (!files.length) return;
+
+        const allContacts = [];
+        for (const file of files) {
+            allContacts.push(...parseVcfText(await file.text()));
+        }
+        appendContactsToBulkTextarea(allContacts);
+    }
+</script>
+@endpush

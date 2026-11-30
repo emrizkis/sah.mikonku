@@ -114,7 +114,7 @@ class AdminPanelTest extends TestCase
 
         $this->actingAs($admin)
             ->post("{$this->adminHost}/invitations/{$invitation->ulid}/guests/bulk", [
-                'raw_names' => "Bapak Andi | 628123456789\nIbu Sari",
+                'raw_names' => "Bapak Andi | 0812-3456-789\nIbu Sari",
                 'group_label' => 'Keluarga',
             ])
             ->assertRedirect();

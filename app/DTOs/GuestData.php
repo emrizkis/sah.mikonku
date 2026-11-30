@@ -20,9 +20,27 @@ final readonly class GuestData
     {
         return [
             'name' => trim($this->name),
-            'phone' => $this->phone !== null && trim($this->phone) !== '' ? preg_replace('/[^0-9]/', '', $this->phone) : null,
+            'phone' => self::normalizeIndonesianPhone($this->phone),
             'group_label' => $this->groupLabel !== null && trim($this->groupLabel) !== '' ? trim($this->groupLabel) : null,
             'is_sent' => $this->isSent,
         ];
+    }
+
+    public static function normalizeIndonesianPhone(?string $phone): ?string
+    {
+        if ($phone === null || trim($phone) === '') {
+            return null;
+        }
+
+        $digits = preg_replace('/[^0-9]/', '', $phone) ?? '';
+        if ($digits === '') {
+            return null;
+        }
+
+        if (str_starts_with($digits, '0')) {
+            return '62'.substr($digits, 1);
+        }
+
+        return $digits;
     }
 }
