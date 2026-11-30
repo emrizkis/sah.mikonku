@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Contracts\Repositories;
 
 use App\Models\Invitation;
+use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
@@ -13,7 +14,7 @@ interface InvitationRepositoryContract
     /**
      * @return LengthAwarePaginator<int, Invitation>
      */
-    public function paginateForAdmin(int $perPage = 15, ?string $search = null): LengthAwarePaginator;
+    public function paginateForAdmin(int $perPage = 15, ?string $search = null, ?User $forUser = null): LengthAwarePaginator;
 
     /**
      * @return Collection<int, Invitation>

@@ -15,6 +15,7 @@ use App\Services\InvitationService;
 use App\Services\InvitationUrlBuilder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 class InvitationController extends Controller
@@ -28,8 +29,10 @@ class InvitationController extends Controller
 
     public function index(Request $request): View
     {
+        Gate::authorize('viewAny', Invitation::class);
+
         $search = $request->string('q')->toString();
-        $invitations = $this->repository->paginateForAdmin(15, $search);
+        $invitations = $this->repository->paginateForAdmin(15, $search, $request->user());
 
         return view('admin.invitations.index', [
             'invitations' => $invitations,
@@ -40,6 +43,8 @@ class InvitationController extends Controller
 
     public function create(): View
     {
+        Gate::authorize('create', Invitation::class);
+
         $invitation = new Invitation([
             'status' => InvitationStatus::Published,
             'primary_color' => config('wedding.defaults.primary_color'),
@@ -70,6 +75,8 @@ class InvitationController extends Controller
 
     public function store(StoreInvitationRequest $request): RedirectResponse
     {
+        Gate::authorize('create', Invitation::class);
+
         $invitation = $this->service->create(
             attributes: $request->invitationAttributes(),
             files: $request->uploadedMediaFiles(),
@@ -83,6 +90,8 @@ class InvitationController extends Controller
 
     public function edit(Invitation $invitation): View
     {
+        Gate::authorize('update', $invitation);
+
         $invitation->load(['events', 'coHosts', 'bankAccounts']);
 
         return view('admin.invitations.form', [
@@ -96,6 +105,8 @@ class InvitationController extends Controller
 
     public function update(UpdateInvitationRequest $request, Invitation $invitation): RedirectResponse
     {
+        Gate::authorize('update', $invitation);
+
         $updated = $this->service->update(
             invitation: $invitation,
             attributes: $request->invitationAttributes(),
@@ -110,6 +121,8 @@ class InvitationController extends Controller
 
     public function setPrimary(Invitation $invitation): RedirectResponse
     {
+        Gate::authorize('setPrimary', $invitation);
+
         $this->service->setPrimary($invitation);
 
         return back()->with('status', "\"{$invitation->title}\" sekarang menjadi undangan utama di root domain.");
@@ -117,6 +130,8 @@ class InvitationController extends Controller
 
     public function destroy(Invitation $invitation): RedirectResponse
     {
+        Gate::authorize('delete', $invitation);
+
         $title = $invitation->title;
         $this->service->delete($invitation);
 

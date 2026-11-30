@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Requests\Admin;
 
 use App\Enums\InvitationStatus;
+use App\Enums\Permission;
 use App\Models\Invitation;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
@@ -27,7 +28,16 @@ abstract class SaveInvitationRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return (bool) $this->user()?->isAdmin();
+        $user = $this->user();
+        if ($user === null) {
+            return false;
+        }
+
+        $invitation = $this->route('invitation');
+
+        return $invitation instanceof Invitation
+            ? $user->can('update', $invitation)
+            : $user->can('create', Invitation::class);
     }
 
     protected function prepareForValidation(): void
@@ -139,6 +149,7 @@ abstract class SaveInvitationRequest extends FormRequest
             'closing_text' => ['nullable', 'string', 'max:1000'],
             'closing_greeting' => ['nullable', 'string', 'max:255'],
             'closing_signature_label' => ['nullable', 'string', 'max:120'],
+            'whatsapp_template' => ['nullable', 'string', 'max:3000'],
 
             // Repeater sections (bounded max count to prevent DoS via giant payload)
             'events' => ['nullable', 'array', 'max:20'],
@@ -181,8 +192,14 @@ abstract class SaveInvitationRequest extends FormRequest
      */
     public function invitationAttributes(): array
     {
+        $excluded = ['events', 'co_hosts', 'bank_accounts'];
+
+        if (! $this->user()?->hasPermission(Permission::SetPrimaryInvitation)) {
+            $excluded[] = 'is_primary';
+        }
+
         return collect($this->validated())
-            ->except(['events', 'co_hosts', 'bank_accounts'])
+            ->except($excluded)
             ->all();
     }
 

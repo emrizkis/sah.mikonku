@@ -6,6 +6,7 @@ namespace App\Repositories;
 
 use App\Contracts\Repositories\InvitationRepositoryContract;
 use App\Models\Invitation;
+use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
@@ -20,13 +21,17 @@ class EloquentInvitationRepository implements InvitationRepositoryContract
         'bankAccounts:id,invitation_id,bank_name,account_number,account_holder,logo_path,sort_order',
     ];
 
-    public function paginateForAdmin(int $perPage = 15, ?string $search = null): LengthAwarePaginator
+    public function paginateForAdmin(int $perPage = 15, ?string $search = null, ?User $forUser = null): LengthAwarePaginator
     {
         $cleanSearch = $this->escapeLikeTerm($search);
 
         return Invitation::query()
-            ->select(['id', 'slug', 'title', 'status', 'is_primary', 'groom_short_name', 'bride_short_name', 'updated_at'])
+            ->select(['id', 'ulid', 'slug', 'title', 'status', 'is_primary', 'groom_short_name', 'bride_short_name', 'updated_at'])
             ->withCount(['rsvps', 'guests'])
+            ->when(
+                $forUser !== null && ! $forUser->isSuperAdmin() && $forUser->restrict_to_assigned_invitations,
+                fn ($query) => $query->whereIn('id', $forUser->assignedInvitationIds())
+            )
             ->when($cleanSearch !== null, function ($query) use ($cleanSearch): void {
                 $pattern = "%{$cleanSearch}%";
                 $query->where(function ($sub) use ($pattern): void {

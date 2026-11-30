@@ -52,9 +52,9 @@ class UserManagementService
                 'is_admin' => true,
                 'role_id' => $role->id,
                 'restrict_to_assigned_invitations' => $restrict,
-                'email_verified_at' => now(),
             ]);
 
+            $user->forceFill(['email_verified_at' => now()])->save();
             $user->assignedInvitations()->sync($restrict ? $invitationIds : []);
 
             return $user->load(['role', 'assignedInvitations']);

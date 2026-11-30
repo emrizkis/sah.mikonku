@@ -35,7 +35,7 @@ class RsvpService
         return $this->cache->rememberPublicWishes($invitation, function () use ($invitation): Collection {
             return $this->rsvps->getVisibleForInvitation($invitation)->map(
                 fn (InvitationRsvp $rsvp): array => [
-                    'id' => $rsvp->id,
+                    'id' => $rsvp->ulid,
                     'name' => $rsvp->guest_name,
                     'attendance' => $rsvp->attendance->value,
                     'attendance_label' => $rsvp->attendance->label(),

@@ -5,13 +5,21 @@
 @section('subheading', 'Generate link undangan personal (?to=Nama) dan kirim langsung ke WhatsApp.')
 
 @section('header-actions')
-    <a href="{{ route('admin.invitations.edit', $invitation) }}"
-       class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50">
-        ← Kembali ke Config
-    </a>
+    @can('update', $invitation)
+        <a href="{{ route('admin.invitations.edit', $invitation) }}"
+           class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50">
+            ← Kembali ke Config
+        </a>
+    @else
+        <a href="{{ route('admin.invitations.index') }}"
+           class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50">
+            ← Daftar Undangan
+        </a>
+    @endcan
 @endsection
 
 @section('content')
+    @can('manageGuests', $invitation)
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-6 mb-6">
         {{-- Add Single Guest --}}
         <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5">
@@ -49,6 +57,24 @@
             </form>
         </div>
     </div>
+    @endcan
+
+    {{-- WhatsApp Message Preview --}}
+    <details class="mb-6 bg-white rounded-2xl border border-slate-200 overflow-hidden group">
+        <summary class="px-4 sm:px-5 py-3.5 cursor-pointer flex items-center justify-between text-sm font-semibold text-slate-800 hover:bg-slate-50 select-none">
+            <span>👁 Preview Format Pesan WhatsApp (Otomatis dari Jadwal Acara &amp; Lokasi)</span>
+            <span class="text-xs text-slate-400 font-normal">Klik untuk lihat / tutup</span>
+        </summary>
+        <div class="px-4 sm:px-5 pb-4 pt-2 border-t border-slate-100 bg-[#efeae2]">
+            <div class="max-w-md w-full bg-white rounded-2xl shadow-sm p-3.5 text-xs sm:text-sm text-slate-800 whitespace-pre-line wrap-anywhere overflow-hidden leading-relaxed border border-slate-200/80">{{ $sampleWaMessage }}</div>
+            <p class="text-[11px] text-slate-500 mt-2.5">
+                Preview kartu foto di atas pesan WhatsApp otomatis muncul saat domain sudah live HTTPS (<code>{{ config('wedding.domains.invitation') }}</code>).
+                @can('update', $invitation)
+                    Ingin ubah kata-kata? Atur di <a href="{{ route('admin.invitations.edit', $invitation) }}#sec-rsvp" class="text-sage-700 font-semibold underline">Config Undangan → Template WhatsApp</a>.
+                @endcan
+            </p>
+        </div>
+    </details>
 
     {{-- Guests List --}}
     <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
@@ -65,8 +91,9 @@
         <div class="md:hidden divide-y divide-slate-100">
             @forelse ($guests as $guest)
                 @php
-                    $guestLink = $urls->publicUrl($invitation, $guest->name, useRootIfPrimary: true);
-                    $waLink = $urls->whatsappShareUrl($invitation, $guest->name, $guest->phone);
+                    $guestLink = $urls->publicUrl($invitation, $guest->name, useRootIfPrimary: true, includeCacheBuster: true);
+                    $waMessage = $urls->whatsappMessage($invitation, $guest->name, useRootIfPrimary: true);
+                    $waLink = $urls->whatsappShareUrl($invitation, $guest->name, $guest->phone, useRootIfPrimary: true);
                 @endphp
                 <div class="p-4 space-y-3">
                     <div class="flex items-start justify-between gap-2">
@@ -81,30 +108,43 @@
                                 @endif
                             </div>
                         </div>
-                        <form method="POST" action="{{ route('admin.invitations.guests.toggle', [$invitation, $guest]) }}">
-                            @csrf
-                            @method('PATCH')
-                            <button type="submit" class="px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer {{ $guest->is_sent ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600' }}">
-                                {{ $guest->is_sent ? '✓ Terkirim' : 'Belum' }}
-                            </button>
-                        </form>
+                        @can('manageGuests', $invitation)
+                            <form method="POST" action="{{ route('admin.invitations.guests.toggle', [$invitation, $guest]) }}">
+                                @csrf
+                                @method('PATCH')
+                                <button type="submit" class="px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer {{ $guest->is_sent ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600' }}">
+                                    {{ $guest->is_sent ? '✓ Terkirim' : 'Belum' }}
+                                </button>
+                            </form>
+                        @endcan
                     </div>
 
-                    <div class="flex items-center gap-2">
-                        <button type="button"
-                                onclick="adminCopy({{ \Illuminate\Support\Js::from($guestLink) }}, 'Link undangan disalin!')"
-                                class="flex-1 py-2.5 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 cursor-pointer">
-                            Salin Link
-                        </button>
+                    <div class="grid grid-cols-2 gap-2">
                         <a href="{{ $waLink }}" target="_blank" rel="noopener noreferrer"
-                           class="flex-1 text-center py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">
-                            WhatsApp ↗
+                           class="col-span-2 text-center py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">
+                            Kirim ke WhatsApp ↗
                         </a>
-                        <form method="POST" action="{{ route('admin.invitations.guests.destroy', [$invitation, $guest]) }}" onsubmit="return confirm('Hapus tamu ini?')">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="px-3 py-2.5 rounded-xl border border-rose-200 text-xs text-rose-600 cursor-pointer">✕</button>
-                        </form>
+                        <button type="button"
+                                onclick="adminCopy({{ \Illuminate\Support\Js::from($waMessage) }}, 'Teks undangan WhatsApp disalin!')"
+                                class="py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 cursor-pointer">
+                            Salin Teks WA
+                        </button>
+                        <div class="flex gap-1.5">
+                            <button type="button"
+                                    onclick="adminCopy({{ \Illuminate\Support\Js::from($guestLink) }}, 'Link undangan disalin!')"
+                                    class="flex-1 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 cursor-pointer">
+                                Salin Link
+                            </button>
+                            @can('manageGuests', $invitation)
+                                <form method="POST" action="{{ route('admin.invitations.guests.destroy', [$invitation, $guest]) }}"
+                                      data-confirm-title="Hapus Tamu?"
+                                      data-confirm-message="Tamu &quot;{{ $guest->name }}&quot; akan dihapus dari daftar undangan ini.">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="px-3 py-2 rounded-xl border border-rose-200 text-xs text-rose-600 cursor-pointer">✕</button>
+                                </form>
+                            @endcan
+                        </div>
                     </div>
                 </div>
             @empty
@@ -126,8 +166,9 @@
                 <tbody class="divide-y divide-slate-100">
                     @forelse ($guests as $guest)
                         @php
-                            $guestLink = $urls->publicUrl($invitation, $guest->name, useRootIfPrimary: true);
-                            $waLink = $urls->whatsappShareUrl($invitation, $guest->name, $guest->phone);
+                            $guestLink = $urls->publicUrl($invitation, $guest->name, useRootIfPrimary: true, includeCacheBuster: true);
+                            $waMessage = $urls->whatsappMessage($invitation, $guest->name, useRootIfPrimary: true);
+                            $waLink = $urls->whatsappShareUrl($invitation, $guest->name, $guest->phone, useRootIfPrimary: true);
                         @endphp
                         <tr class="hover:bg-slate-50/70">
                             <td class="px-5 py-3.5 font-medium text-slate-900">{{ $guest->name }}</td>
@@ -138,18 +179,29 @@
                                 {{ $guest->phone ?: '-' }}
                             </td>
                             <td class="px-5 py-3.5 text-center">
-                                <form method="POST" action="{{ route('admin.invitations.guests.toggle', [$invitation, $guest]) }}">
-                                    @csrf
-                                    @method('PATCH')
-                                    <button type="submit" class="px-2.5 py-0.5 rounded-full text-xs font-medium cursor-pointer {{ $guest->is_sent ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600' }}">
+                                @can('manageGuests', $invitation)
+                                    <form method="POST" action="{{ route('admin.invitations.guests.toggle', [$invitation, $guest]) }}">
+                                        @csrf
+                                        @method('PATCH')
+                                        <button type="submit" class="px-2.5 py-0.5 rounded-full text-xs font-medium cursor-pointer {{ $guest->is_sent ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600' }}">
+                                            {{ $guest->is_sent ? '✓ Sudah Dikirim' : 'Belum Dikirim' }}
+                                        </button>
+                                    </form>
+                                @else
+                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-medium {{ $guest->is_sent ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600' }}">
                                         {{ $guest->is_sent ? '✓ Sudah Dikirim' : 'Belum Dikirim' }}
-                                    </button>
-                                </form>
+                                    </span>
+                                @endcan
                             </td>
                             <td class="px-5 py-3.5 text-right whitespace-nowrap">
-                                <div class="inline-flex items-center gap-2">
+                                <div class="inline-flex items-center gap-1.5">
                                     <button type="button"
-                                            onclick="adminCopy({{ \Illuminate\Support\Js::from($guestLink) }}, 'Link undangan untuk {{ e($guest->name) }} disalin!')"
+                                            onclick="adminCopy({{ \Illuminate\Support\Js::from($waMessage) }}, 'Teks WA untuk {{ e($guest->name) }} disalin!')"
+                                            class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer">
+                                        Salin Teks WA
+                                    </button>
+                                    <button type="button"
+                                            onclick="adminCopy({{ \Illuminate\Support\Js::from($guestLink) }}, 'Link undangan disalin!')"
                                             class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer">
                                         Salin Link
                                     </button>
@@ -157,11 +209,15 @@
                                        class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 text-xs font-medium">
                                         WhatsApp ↗
                                     </a>
-                                    <form method="POST" action="{{ route('admin.invitations.guests.destroy', [$invitation, $guest]) }}" onsubmit="return confirm('Hapus tamu ini?')">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="px-2.5 py-1.5 rounded-lg text-xs text-rose-600 hover:bg-rose-50 cursor-pointer">✕</button>
-                                    </form>
+                                    @can('manageGuests', $invitation)
+                                        <form method="POST" action="{{ route('admin.invitations.guests.destroy', [$invitation, $guest]) }}"
+                                      data-confirm-title="Hapus Tamu?"
+                                      data-confirm-message="Tamu &quot;{{ $guest->name }}&quot; akan dihapus dari daftar undangan ini.">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="px-2 py-1.5 rounded-lg text-xs text-rose-600 hover:bg-rose-50 cursor-pointer">✕</button>
+                                        </form>
+                                    @endcan
                                 </div>
                             </td>
                         </tr>

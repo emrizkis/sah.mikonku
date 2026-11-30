@@ -13,6 +13,7 @@ use App\Services\GuestService;
 use App\Services\InvitationUrlBuilder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 class GuestController extends Controller
@@ -24,6 +25,9 @@ class GuestController extends Controller
 
     public function index(Request $request, Invitation $invitation): View
     {
+        Gate::authorize('viewGuests', $invitation);
+
+        $invitation->loadMissing('events');
         $search = $request->string('q')->toString();
 
         return view('admin.guests.index', [
@@ -31,11 +35,14 @@ class GuestController extends Controller
             'guests' => $this->service->paginate($invitation, $search),
             'search' => $search,
             'urls' => $this->urls,
+            'sampleWaMessage' => $this->urls->whatsappMessage($invitation, 'Keluarga Besar Tamu Undangan'),
         ]);
     }
 
     public function store(StoreGuestRequest $request, Invitation $invitation): RedirectResponse
     {
+        Gate::authorize('manageGuests', $invitation);
+
         $guest = $this->service->add($invitation, $request->toDto());
 
         return back()->with('status', "Tamu \"{$guest->name}\" berhasil ditambahkan.");
@@ -43,6 +50,8 @@ class GuestController extends Controller
 
     public function bulkImport(BulkImportGuestsRequest $request, Invitation $invitation): RedirectResponse
     {
+        Gate::authorize('manageGuests', $invitation);
+
         $count = $this->service->bulkImport(
             invitation: $invitation,
             rawNames: (string) $request->validated('raw_names'),
@@ -54,6 +63,7 @@ class GuestController extends Controller
 
     public function toggleSent(Invitation $invitation, InvitationGuest $guest): RedirectResponse
     {
+        Gate::authorize('manageGuests', $invitation);
         abort_unless($guest->invitation_id === $invitation->id, 404);
 
         $this->service->toggleSent($guest);
@@ -63,6 +73,7 @@ class GuestController extends Controller
 
     public function destroy(Invitation $invitation, InvitationGuest $guest): RedirectResponse
     {
+        Gate::authorize('manageGuests', $invitation);
         abort_unless($guest->invitation_id === $invitation->id, 404);
 
         $name = $guest->name;

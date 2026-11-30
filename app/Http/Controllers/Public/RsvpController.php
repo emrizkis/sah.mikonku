@@ -43,7 +43,7 @@ class RsvpController extends Controller
         return response()->json([
             'message' => 'Terima kasih atas doa dan konfirmasi kehadiran Anda!',
             'data' => [
-                'id' => $rsvp->id,
+                'id' => $rsvp->ulid,
                 'name' => $rsvp->guest_name,
                 'attendance' => $rsvp->attendance->value,
                 'attendance_label' => $rsvp->attendance->label(),

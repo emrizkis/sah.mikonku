@@ -82,7 +82,7 @@ class AdminPanelTest extends TestCase
 
         $invitation = Invitation::query()->where('slug', 'doni-maya')->firstOrFail();
 
-        $response->assertRedirect("{$this->adminHost}/invitations/{$invitation->id}/edit");
+        $response->assertRedirect("{$this->adminHost}/invitations/{$invitation->ulid}/edit");
         $this->assertTrue($invitation->is_primary);
         $this->assertNotNull($invitation->background_image_path);
         $this->assertNotNull($invitation->music_path);
@@ -100,7 +100,7 @@ class AdminPanelTest extends TestCase
         $second = Invitation::factory()->create(['is_primary' => false]);
 
         $this->actingAs($admin)
-            ->patch("{$this->adminHost}/invitations/{$second->id}/primary")
+            ->patch("{$this->adminHost}/invitations/{$second->ulid}/primary")
             ->assertRedirect();
 
         $this->assertFalse($first->refresh()->is_primary);
@@ -113,7 +113,7 @@ class AdminPanelTest extends TestCase
         $invitation = Invitation::factory()->create(['slug' => 'rizki-aurelia']);
 
         $this->actingAs($admin)
-            ->post("{$this->adminHost}/invitations/{$invitation->id}/guests/bulk", [
+            ->post("{$this->adminHost}/invitations/{$invitation->ulid}/guests/bulk", [
                 'raw_names' => "Bapak Andi | 628123456789\nIbu Sari",
                 'group_label' => 'Keluarga',
             ])
@@ -136,12 +136,12 @@ class AdminPanelTest extends TestCase
         ]);
 
         $this->actingAs($admin)
-            ->patch("{$this->adminHost}/invitations/{$invitation->id}/rsvps/{$rsvp->id}/toggle")
+            ->patch("{$this->adminHost}/invitations/{$invitation->ulid}/rsvps/{$rsvp->ulid}/toggle")
             ->assertRedirect();
         $this->assertFalse($rsvp->refresh()->is_visible);
 
         $exportResponse = $this->actingAs($admin)
-            ->get("{$this->adminHost}/invitations/{$invitation->id}/rsvps/export");
+            ->get("{$this->adminHost}/invitations/{$invitation->ulid}/rsvps/export");
 
         $exportResponse->assertOk();
         $exportResponse->assertHeader(
@@ -150,12 +150,12 @@ class AdminPanelTest extends TestCase
         );
 
         $this->actingAs($admin)
-            ->get("{$this->adminHost}/invitations/{$invitation->id}/rsvps")
+            ->get("{$this->adminHost}/invitations/{$invitation->ulid}/rsvps")
             ->assertOk()
             ->assertSee('Bapak Andi');
 
         $this->actingAs($admin)
-            ->get("{$this->adminHost}/invitations/{$invitation->id}/guests")
+            ->get("{$this->adminHost}/invitations/{$invitation->ulid}/guests")
             ->assertOk()
             ->assertSee('Bapak Andi');
     }

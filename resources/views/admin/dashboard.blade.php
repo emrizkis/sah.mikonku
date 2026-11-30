@@ -5,10 +5,12 @@
 @section('subheading', 'Ringkasan undangan pernikahan, RSVP tamu, dan akses cepat konfigurasi.')
 
 @section('header-actions')
-    <a href="{{ route('admin.invitations.create') }}"
-       class="hidden sm:inline-flex items-center gap-2 rounded-xl bg-sage-600 hover:bg-sage-700 text-white text-sm font-medium px-4 py-2.5 shadow-sm transition">
-        + Buat Undangan Baru
-    </a>
+    @can('create', \App\Models\Invitation::class)
+        <a href="{{ route('admin.invitations.create') }}"
+           class="hidden sm:inline-flex items-center gap-2 rounded-xl bg-sage-600 hover:bg-sage-700 text-white text-sm font-medium px-4 py-2.5 shadow-sm transition">
+            + Buat Undangan Baru
+        </a>
+    @endcan
 @endsection
 
 @section('content')
@@ -70,18 +72,24 @@
                                class="text-center px-3 py-2 sm:py-1.5 rounded-xl sm:rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-100">
                                 Preview ↗
                             </a>
-                            <a href="{{ route('admin.invitations.guests.index', $item) }}"
-                               class="text-center px-3 py-2 sm:py-1.5 rounded-xl sm:rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-100">
-                                Daftar Tamu
-                            </a>
-                            <a href="{{ route('admin.invitations.rsvps.index', $item) }}"
-                               class="text-center px-3 py-2 sm:py-1.5 rounded-xl sm:rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-100">
-                                Data RSVP
-                            </a>
-                            <a href="{{ route('admin.invitations.edit', $item) }}"
-                               class="text-center px-3 py-2 sm:py-1.5 rounded-xl sm:rounded-lg bg-sage-600 text-xs font-medium text-white hover:bg-sage-700">
-                                Edit / Upload
-                            </a>
+                            @can('viewGuests', $item)
+                                <a href="{{ route('admin.invitations.guests.index', $item) }}"
+                                   class="text-center px-3 py-2 sm:py-1.5 rounded-xl sm:rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-100">
+                                    Daftar Tamu
+                                </a>
+                            @endcan
+                            @can('viewRsvps', $item)
+                                <a href="{{ route('admin.invitations.rsvps.index', $item) }}"
+                                   class="text-center px-3 py-2 sm:py-1.5 rounded-xl sm:rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-100">
+                                    Data RSVP
+                                </a>
+                            @endcan
+                            @can('update', $item)
+                                <a href="{{ route('admin.invitations.edit', $item) }}"
+                                   class="text-center px-3 py-2 sm:py-1.5 rounded-xl sm:rounded-lg bg-sage-600 text-xs font-medium text-white hover:bg-sage-700">
+                                    Edit / Upload
+                                </a>
+                            @endcan
                         </div>
                     </div>
                 @empty

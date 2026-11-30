@@ -18,7 +18,7 @@ class EloquentRsvpRepository implements RsvpRepositoryContract
     public function getVisibleForInvitation(Invitation $invitation, int $limit = 100): Collection
     {
         return $invitation->visibleRsvps()
-            ->select(['id', 'invitation_id', 'guest_name', 'attendance', 'wish_text', 'created_at'])
+            ->select(['id', 'ulid', 'invitation_id', 'guest_name', 'attendance', 'wish_text', 'created_at'])
             ->limit($limit)
             ->get();
     }
@@ -26,7 +26,7 @@ class EloquentRsvpRepository implements RsvpRepositoryContract
     public function getAllForExport(Invitation $invitation): Collection
     {
         return $invitation->rsvps()
-            ->select(['id', 'invitation_id', 'guest_name', 'attendance', 'wish_text', 'created_at'])
+            ->select(['id', 'ulid', 'invitation_id', 'guest_name', 'attendance', 'wish_text', 'created_at'])
             ->get();
     }
 
@@ -43,7 +43,7 @@ class EloquentRsvpRepository implements RsvpRepositoryContract
         $validStatus = AttendanceStatus::tryFrom((string) $attendance);
 
         return $invitation->rsvps()
-            ->select(['id', 'invitation_id', 'guest_name', 'attendance', 'wish_text', 'is_visible', 'created_at'])
+            ->select(['id', 'ulid', 'invitation_id', 'guest_name', 'attendance', 'wish_text', 'is_visible', 'created_at'])
             ->when($validStatus !== null, fn ($query) => $query->where('attendance', $validStatus->value))
             ->paginate($perPage)
             ->withQueryString();

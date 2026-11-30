@@ -2,11 +2,14 @@
 
 declare(strict_types=1);
 
+use App\Enums\Permission;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\GuestController as AdminGuestController;
 use App\Http\Controllers\Admin\InvitationController as AdminInvitationController;
+use App\Http\Controllers\Admin\RoleController as AdminRoleController;
 use App\Http\Controllers\Admin\RsvpController as AdminRsvpController;
+use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Public\InvitationController as PublicInvitationController;
 use App\Http\Controllers\Public\RsvpController as PublicRsvpController;
 use App\Services\InvitationUrlBuilder;
@@ -78,6 +81,16 @@ Route::domain((string) config('wedding.domains.admin'))
                 ->name('invitations.guests.toggle');
             Route::delete('/invitations/{invitation}/guests/{guest}', [AdminGuestController::class, 'destroy'])
                 ->name('invitations.guests.destroy');
+
+            // Role Generator & Permission Management
+            Route::middleware('permission:'.Permission::ManageRoles->value)->group(function (): void {
+                Route::resource('roles', AdminRoleController::class)->except(['show']);
+            });
+
+            // Admin / Staff Account Management
+            Route::middleware('permission:'.Permission::ManageUsers->value)->group(function (): void {
+                Route::resource('users', AdminUserController::class)->except(['show']);
+            });
         });
     });
 

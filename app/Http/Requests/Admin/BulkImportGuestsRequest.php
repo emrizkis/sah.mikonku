@@ -10,7 +10,11 @@ class BulkImportGuestsRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return (bool) $this->user()?->isAdmin();
+        $invitation = $this->route('invitation');
+
+        return $this->user() !== null
+            && $invitation !== null
+            && $this->user()->can('manageGuests', $invitation);
     }
 
     /**

@@ -16,7 +16,7 @@ class EloquentGuestRepository implements GuestRepositoryContract
         $cleanSearch = $this->escapeLikeTerm($search);
 
         return $invitation->guests()
-            ->select(['id', 'invitation_id', 'name', 'phone', 'group_label', 'is_sent', 'created_at'])
+            ->select(['id', 'ulid', 'invitation_id', 'name', 'phone', 'group_label', 'is_sent', 'created_at'])
             ->when($cleanSearch !== null, function ($query) use ($cleanSearch): void {
                 $pattern = "%{$cleanSearch}%";
                 $query->where(function ($sub) use ($pattern): void {

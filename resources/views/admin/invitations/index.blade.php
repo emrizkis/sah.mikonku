@@ -5,10 +5,12 @@
 @section('subheading', 'Atur semua undangan pernikahan, upload media, dan tentukan undangan utama di root domain.')
 
 @section('header-actions')
-    <a href="{{ route('admin.invitations.create') }}"
-       class="hidden sm:inline-flex items-center gap-2 rounded-xl bg-sage-600 hover:bg-sage-700 text-white text-sm font-medium px-4 py-2.5 shadow-sm transition">
-        + Buat Undangan Baru
-    </a>
+    @can('create', \App\Models\Invitation::class)
+        <a href="{{ route('admin.invitations.create') }}"
+           class="hidden sm:inline-flex items-center gap-2 rounded-xl bg-sage-600 hover:bg-sage-700 text-white text-sm font-medium px-4 py-2.5 shadow-sm transition">
+            + Buat Undangan Baru
+        </a>
+    @endcan
 @endsection
 
 @section('content')
@@ -59,36 +61,46 @@
                     </div>
 
                     <div class="grid grid-cols-2 gap-2">
-                        <a href="{{ route('admin.invitations.edit', $item) }}"
-                           class="col-span-2 text-center py-2.5 rounded-xl bg-sage-600 text-white hover:bg-sage-700 text-xs font-semibold">
-                            Edit / Upload Media
-                        </a>
-                        <a href="{{ route('admin.invitations.guests.index', $item) }}"
-                           class="text-center py-2 rounded-xl border border-slate-200 text-slate-700 text-xs font-medium">
-                            Daftar Tamu
-                        </a>
-                        <a href="{{ route('admin.invitations.rsvps.index', $item) }}"
-                           class="text-center py-2 rounded-xl border border-slate-200 text-slate-700 text-xs font-medium">
-                            Data RSVP
-                        </a>
-                        @if (! $item->is_primary)
-                            <form method="POST" action="{{ route('admin.invitations.primary', $item) }}">
+                        @can('update', $item)
+                            <a href="{{ route('admin.invitations.edit', $item) }}"
+                               class="col-span-2 text-center py-2.5 rounded-xl bg-sage-600 text-white hover:bg-sage-700 text-xs font-semibold">
+                                Edit / Upload Media
+                            </a>
+                        @endcan
+                        @can('viewGuests', $item)
+                            <a href="{{ route('admin.invitations.guests.index', $item) }}"
+                               class="text-center py-2 rounded-xl text-xs font-semibold {{ auth()->user()->can('update', $item) ? 'border border-slate-200 text-slate-700' : 'col-span-2 bg-sage-600 text-white hover:bg-sage-700 py-2.5' }}">
+                                Daftar Tamu
+                            </a>
+                        @endcan
+                        @can('viewRsvps', $item)
+                            <a href="{{ route('admin.invitations.rsvps.index', $item) }}"
+                               class="text-center py-2 rounded-xl border border-slate-200 text-slate-700 text-xs font-medium">
+                                Data RSVP
+                            </a>
+                        @endcan
+                        @can('setPrimary', $item)
+                            @if (! $item->is_primary)
+                                <form method="POST" action="{{ route('admin.invitations.primary', $item) }}">
+                                    @csrf
+                                    @method('PATCH')
+                                    <button type="submit" class="w-full py-2 rounded-xl border border-indigo-200 text-indigo-700 text-xs font-medium cursor-pointer">
+                                        Set Utama
+                                    </button>
+                                </form>
+                            @endif
+                        @endcan
+                        @can('delete', $item)
+                            <form method="POST" action="{{ route('admin.invitations.destroy', $item) }}"
+                                  data-confirm-title="Hapus Undangan?"
+                                  data-confirm-message="Undangan &quot;{{ $item->title }}&quot; akan dihapus dan tidak lagi dapat diakses publik.">
                                 @csrf
-                                @method('PATCH')
-                                <button type="submit" class="w-full py-2 rounded-xl border border-indigo-200 text-indigo-700 text-xs font-medium cursor-pointer">
-                                    Set Utama
+                                @method('DELETE')
+                                <button type="submit" class="w-full py-2 rounded-xl border border-rose-200 text-rose-600 text-xs font-medium cursor-pointer">
+                                    Hapus
                                 </button>
                             </form>
-                        @endif
-                        <form method="POST" action="{{ route('admin.invitations.destroy', $item) }}"
-                              onsubmit="return confirm('Hapus undangan ini?')"
-                              class="{{ $item->is_primary ? 'col-span-2' : '' }}">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="w-full py-2 rounded-xl border border-rose-200 text-rose-600 text-xs font-medium cursor-pointer">
-                                Hapus
-                            </button>
-                        </form>
+                        @endcan
                     </div>
                 </div>
             @empty
@@ -143,35 +155,46 @@
                             </td>
                             <td class="px-5 py-4">
                                 <div class="flex items-center justify-end gap-2 flex-wrap">
-                                    @if (! $item->is_primary)
-                                        <form method="POST" action="{{ route('admin.invitations.primary', $item) }}">
+                                    @can('setPrimary', $item)
+                                        @if (! $item->is_primary)
+                                            <form method="POST" action="{{ route('admin.invitations.primary', $item) }}">
+                                                @csrf
+                                                @method('PATCH')
+                                                <button type="submit" class="px-2.5 py-1.5 rounded-lg border border-indigo-200 text-indigo-700 hover:bg-indigo-50 text-xs font-medium cursor-pointer">
+                                                    Set Utama
+                                                </button>
+                                            </form>
+                                        @endif
+                                    @endcan
+                                    @can('viewGuests', $item)
+                                        <a href="{{ route('admin.invitations.guests.index', $item) }}"
+                                           class="px-3 py-1.5 rounded-lg text-xs font-medium {{ auth()->user()->can('update', $item) ? 'border border-slate-200 text-slate-700 hover:bg-slate-100' : 'bg-sage-600 text-white hover:bg-sage-700' }}">
+                                            {{ auth()->user()->can('update', $item) ? 'Tamu' : 'Kelola Tamu' }}
+                                        </a>
+                                    @endcan
+                                    @can('viewRsvps', $item)
+                                        <a href="{{ route('admin.invitations.rsvps.index', $item) }}"
+                                           class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-medium">
+                                            RSVP
+                                        </a>
+                                    @endcan
+                                    @can('update', $item)
+                                        <a href="{{ route('admin.invitations.edit', $item) }}"
+                                           class="px-3 py-1.5 rounded-lg bg-sage-600 text-white hover:bg-sage-700 text-xs font-medium">
+                                            Edit / Upload
+                                        </a>
+                                    @endcan
+                                    @can('delete', $item)
+                                        <form method="POST" action="{{ route('admin.invitations.destroy', $item) }}"
+                                              data-confirm-title="Hapus Undangan?"
+                                              data-confirm-message="Undangan &quot;{{ $item->title }}&quot; akan dihapus dan tidak lagi dapat diakses publik.">
                                             @csrf
-                                            @method('PATCH')
-                                            <button type="submit" class="px-2.5 py-1.5 rounded-lg border border-indigo-200 text-indigo-700 hover:bg-indigo-50 text-xs font-medium cursor-pointer">
-                                                Set Utama
+                                            @method('DELETE')
+                                            <button type="submit" class="px-2.5 py-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-medium cursor-pointer">
+                                                Hapus
                                             </button>
                                         </form>
-                                    @endif
-                                    <a href="{{ route('admin.invitations.guests.index', $item) }}"
-                                       class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-medium">
-                                        Tamu
-                                    </a>
-                                    <a href="{{ route('admin.invitations.rsvps.index', $item) }}"
-                                       class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-medium">
-                                        RSVP
-                                    </a>
-                                    <a href="{{ route('admin.invitations.edit', $item) }}"
-                                       class="px-3 py-1.5 rounded-lg bg-sage-600 text-white hover:bg-sage-700 text-xs font-medium">
-                                        Edit / Upload
-                                    </a>
-                                    <form method="POST" action="{{ route('admin.invitations.destroy', $item) }}"
-                                          onsubmit="return confirm('Hapus undangan ini?')">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="px-2.5 py-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-medium cursor-pointer">
-                                            Hapus
-                                        </button>
-                                    </form>
+                                    @endcan
                                 </div>
                             </td>
                         </tr>

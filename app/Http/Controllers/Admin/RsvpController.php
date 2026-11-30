@@ -12,6 +12,7 @@ use App\Models\InvitationRsvp;
 use App\Services\RsvpService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -24,6 +25,8 @@ class RsvpController extends Controller
 
     public function index(Request $request, Invitation $invitation): View
     {
+        Gate::authorize('viewRsvps', $invitation);
+
         $attendance = $request->string('attendance')->toString();
 
         return view('admin.rsvps.index', [
@@ -37,6 +40,7 @@ class RsvpController extends Controller
 
     public function toggleVisibility(Invitation $invitation, InvitationRsvp $rsvp): RedirectResponse
     {
+        Gate::authorize('moderateRsvps', $invitation);
         abort_unless($rsvp->invitation_id === $invitation->id, 404);
 
         $updated = $this->service->toggleVisibility($rsvp);
@@ -47,6 +51,7 @@ class RsvpController extends Controller
 
     public function destroy(Invitation $invitation, InvitationRsvp $rsvp): RedirectResponse
     {
+        Gate::authorize('moderateRsvps', $invitation);
         abort_unless($rsvp->invitation_id === $invitation->id, 404);
 
         $name = $rsvp->guest_name;
@@ -57,6 +62,8 @@ class RsvpController extends Controller
 
     public function export(Invitation $invitation): BinaryFileResponse
     {
+        Gate::authorize('exportRsvps', $invitation);
+
         return $this->exporter->export($invitation);
     }
 }

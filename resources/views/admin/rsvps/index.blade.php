@@ -5,14 +5,18 @@
 @section('subheading', 'Moderasi ucapan tamu dan ekspor rekap kehadiran ke file Excel (.xlsx).')
 
 @section('header-actions')
-    <a href="{{ route('admin.invitations.edit', $invitation) }}"
-       class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50">
-        ← Config
-    </a>
-    <a href="{{ route('admin.invitations.rsvps.export', $invitation) }}"
-       class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-medium shadow-sm transition">
-        ⬇ Export Excel (.xlsx)
-    </a>
+    @can('update', $invitation)
+        <a href="{{ route('admin.invitations.edit', $invitation) }}"
+           class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50">
+            ← Config
+        </a>
+    @endcan
+    @can('exportRsvps', $invitation)
+        <a href="{{ route('admin.invitations.rsvps.export', $invitation) }}"
+           class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-medium shadow-sm transition">
+            ⬇ Export Excel (.xlsx)
+        </a>
+    @endcan
 @endsection
 
 @section('content')
@@ -75,7 +79,9 @@
                                 {{ $rsvp->is_visible ? 'Sembunyikan' : 'Tampilkan Kembali' }}
                             </button>
                         </form>
-                        <form method="POST" action="{{ route('admin.invitations.rsvps.destroy', [$invitation, $rsvp]) }}" onsubmit="return confirm('Hapus RSVP ini?')">
+                        <form method="POST" action="{{ route('admin.invitations.rsvps.destroy', [$invitation, $rsvp]) }}"
+                              data-confirm-title="Hapus Ucapan RSVP?"
+                              data-confirm-message="Ucapan dari &quot;{{ $rsvp->guest_name }}&quot; akan dihapus permanen.">
                             @csrf
                             @method('DELETE')
                             <button type="submit" class="px-4 py-2 rounded-xl border border-rose-200 text-xs font-medium text-rose-600 cursor-pointer">
@@ -128,7 +134,9 @@
                                             {{ $rsvp->is_visible ? 'Sembunyikan' : 'Tampilkan' }}
                                         </button>
                                     </form>
-                                    <form method="POST" action="{{ route('admin.invitations.rsvps.destroy', [$invitation, $rsvp]) }}" onsubmit="return confirm('Hapus RSVP ini?')">
+                                    <form method="POST" action="{{ route('admin.invitations.rsvps.destroy', [$invitation, $rsvp]) }}"
+                              data-confirm-title="Hapus Ucapan RSVP?"
+                              data-confirm-message="Ucapan dari &quot;{{ $rsvp->guest_name }}&quot; akan dihapus permanen.">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="px-2.5 py-1 rounded-lg border border-rose-200 text-xs text-rose-600 hover:bg-rose-50 cursor-pointer">

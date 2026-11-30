@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\InvitationStatus;
+use App\Models\Concerns\HasPublicUlid;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -14,6 +15,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Invitation extends Model
 {
     use HasFactory;
+    use HasPublicUlid;
     use SoftDeletes;
 
     /**
@@ -63,6 +65,7 @@ class Invitation extends Model
         'closing_text',
         'closing_greeting',
         'closing_signature_label',
+        'whatsapp_template',
     ];
 
     /**

@@ -112,13 +112,15 @@
                     </select>
                 </div>
 
-                <div class="flex items-center pt-6">
-                    <label class="inline-flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer">
-                        <input type="checkbox" name="is_primary" value="1" @checked(old('is_primary', $invitation->is_primary))
-                               class="rounded border-slate-300 text-sage-600 focus:ring-sage-600">
-                        <span>Jadikan undangan utama di root domain (<strong>{{ config('wedding.domains.invitation') }}/</strong>)</span>
-                    </label>
-                </div>
+                @if (auth()->user()?->hasPermission(\App\Enums\Permission::SetPrimaryInvitation))
+                    <div class="flex items-center pt-6">
+                        <label class="inline-flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer">
+                            <input type="checkbox" name="is_primary" value="1" @checked(old('is_primary', $invitation->is_primary))
+                                   class="rounded border-slate-300 text-sage-600 focus:ring-sage-600">
+                            <span>Jadikan undangan utama di root domain (<strong>{{ config('wedding.domains.invitation') }}/</strong>)</span>
+                        </label>
+                    </div>
+                @endif
             </div>
         </section>
 
@@ -500,6 +502,16 @@
                     <label class="block text-sm font-medium text-slate-700 mb-1.5">Salam Penutup</label>
                     <input type="text" name="closing_greeting" value="{{ old('closing_greeting', $invitation->closing_greeting) }}"
                            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm">
+                </div>
+                <div class="md:col-span-2 pt-3 border-t border-slate-100">
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Template Pesan WhatsApp Kustom (Opsional)</label>
+                    <p class="text-xs text-slate-500 mb-2">
+                        Biarkan kosong untuk memakai format otomatis (lengkap dengan nama tamu bold, jadwal 📅⏰📍 Akad &amp; Resepsi, dan link undangan).
+                        Placeholder yang tersedia: <code>{guest_name}</code>, <code>{couple_name}</code>, <code>{events}</code>, <code>{link}</code>, <code>{venue}</code>.
+                    </p>
+                    <textarea name="whatsapp_template" rows="6"
+                              placeholder="Kosongkan untuk menggunakan template WhatsApp otomatis..."
+                              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono">{{ old('whatsapp_template', $invitation->whatsapp_template) }}</textarea>
                 </div>
             </div>
         </section>

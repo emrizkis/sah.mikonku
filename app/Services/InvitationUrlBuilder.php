@@ -5,40 +5,100 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\Invitation;
+use App\Models\InvitationEvent;
+use Illuminate\Support\Str;
 
 class InvitationUrlBuilder
 {
-    public function publicUrl(Invitation $invitation, ?string $guestName = null, bool $useRootIfPrimary = false): string
-    {
+    public function publicUrl(
+        Invitation $invitation,
+        ?string $guestName = null,
+        bool $useRootIfPrimary = false,
+        bool $includeCacheBuster = false,
+    ): string {
         $base = $this->baseUrl((string) config('wedding.domains.invitation'));
         $path = ($useRootIfPrimary && $invitation->is_primary) ? '/' : '/'.rawurlencode($invitation->slug);
 
         $url = rtrim($base, '/').$path;
+        $params = [];
+
+        if ($includeCacheBuster && $invitation->updated_at !== null) {
+            $params[] = 'v='.$invitation->updated_at->getTimestamp();
+        }
 
         if ($guestName !== null && trim($guestName) !== '') {
-            $url .= '?to='.rawurlencode(trim($guestName));
+            $params[] = 'to='.rawurlencode(trim($guestName));
+        }
+
+        if ($params !== []) {
+            $url .= '?'.implode('&', $params);
         }
 
         return $url;
     }
 
-    public function whatsappShareUrl(Invitation $invitation, string $guestName, ?string $phone = null): string
+    public function whatsappMessage(Invitation $invitation, string $guestName, bool $useRootIfPrimary = true): string
     {
-        $link = $this->publicUrl($invitation, $guestName);
-        $couple = $invitation->couple_display_name;
+        $cleanGuest = trim($guestName) !== '' ? trim($guestName) : 'Tamu Undangan';
+        $link = $this->publicUrl(
+            invitation: $invitation,
+            guestName: $cleanGuest,
+            useRootIfPrimary: $useRootIfPrimary,
+            includeCacheBuster: true,
+        );
 
-        $message = implode("\n", [
-            "Assalamu'alaikum Wr. Wb.",
+        $eventsBlock = $this->formatEventsBlock($invitation);
+        $couple = $invitation->couple_display_name;
+        $venueSummary = $this->formatVenueSummary($invitation);
+
+        $customTemplate = trim((string) ($invitation->whatsapp_template ?? ''));
+        if ($customTemplate !== '') {
+            return strtr($customTemplate, [
+                '{guest_name}' => $cleanGuest,
+                '{couple_name}' => $couple,
+                '{events}' => $eventsBlock,
+                '{link}' => $link,
+                '{venue_name}' => (string) ($invitation->venue_name ?? ''),
+                '{venue_address}' => (string) ($invitation->venue_address ?? ''),
+                '{venue}' => $venueSummary,
+            ]);
+        }
+
+        $eventNames = $invitation->relationLoaded('events') && $invitation->events->isNotEmpty()
+            ? $invitation->events->map(fn (InvitationEvent $e): string => $this->humanizeEventTitle($e->title))->join(' dan ')
+            : 'pernikahan';
+
+        $lines = [
+            'Kepada Yth.',
+            'Bapak/Ibu/Saudara/i',
+            "*{$cleanGuest}*",
             '',
-            "Yth. {$guestName}",
-            '',
-            "Tanpa mengurangi rasa hormat, kami mengundang Bapak/Ibu/Saudara/i untuk menghadiri acara pernikahan kami ({$couple}).",
-            '',
-            'Berikut link undangan lengkap:',
-            $link,
-            '',
-            'Merupakan suatu kebahagiaan bagi kami apabila Bapak/Ibu/Saudara/i berkenan hadir dan memberikan doa restu. Terima kasih.',
-        ]);
+            "Perkenankan kami mengundang Bapak/Ibu/Saudara/i untuk menghadiri acara {$eventNames} pernikahan kami pada:",
+        ];
+
+        if ($eventsBlock !== '') {
+            $lines[] = '';
+            $lines[] = $eventsBlock;
+        }
+
+        $lines[] = '';
+        $lines[] = 'Berikut kami cantumkan link undangan untuk informasi lengkap acara kami:';
+        $lines[] = '';
+        $lines[] = $link;
+        $lines[] = '';
+        $lines[] = 'Kami sangat menghargai kesediaan Bapak/Ibu/Saudara/i untuk membantu kami mempersiapkan acara ini dengan lebih baik dengan mengisi formulir kehadiran yang terdapat pada undangan.';
+        $lines[] = '';
+        $lines[] = 'Merupakan suatu kebahagiaan untuk kami apabila Bapak/Ibu/Saudara/i dapat hadir dan memberikan doa restu. Terima kasih atas perhatiannya.';
+        $lines[] = '';
+        $lines[] = 'Salam hangat,';
+        $lines[] = $couple;
+
+        return implode("\n", $lines);
+    }
+
+    public function whatsappShareUrl(Invitation $invitation, string $guestName, ?string $phone = null, bool $useRootIfPrimary = true): string
+    {
+        $message = $this->whatsappMessage($invitation, $guestName, $useRootIfPrimary);
 
         $cleanPhone = $phone !== null ? preg_replace('/[^0-9]/', '', $phone) : '';
         $prefix = $cleanPhone !== '' ? "https://wa.me/{$cleanPhone}" : 'https://wa.me/';
@@ -49,6 +109,66 @@ class InvitationUrlBuilder
     public function adminBaseUrl(): string
     {
         return $this->baseUrl((string) config('wedding.domains.admin'));
+    }
+
+    private function formatEventsBlock(Invitation $invitation): string
+    {
+        if (! $invitation->relationLoaded('events') || $invitation->events->isEmpty()) {
+            return '';
+        }
+
+        $venueSummary = $this->formatVenueSummary($invitation);
+        $blocks = [];
+
+        foreach ($invitation->events as $event) {
+            $eventLines = [
+                '*'.$this->humanizeEventTitle($event->title).'*',
+            ];
+
+            if (trim((string) $event->event_date_label) !== '') {
+                $eventLines[] = '📅 '.trim((string) $event->event_date_label);
+            }
+
+            if (trim((string) $event->time_label) !== '') {
+                $eventLines[] = '⏰ '.trim((string) $event->time_label);
+            }
+
+            $location = trim((string) ($event->location_label ?? '')) !== ''
+                ? trim((string) $event->location_label)
+                : $venueSummary;
+
+            if ($location !== '') {
+                $eventLines[] = '📍 '.$location;
+            }
+
+            $blocks[] = implode("\n", $eventLines);
+        }
+
+        return implode("\n\n", $blocks);
+    }
+
+    private function formatVenueSummary(Invitation $invitation): string
+    {
+        $name = trim((string) ($invitation->venue_name ?? ''));
+        $address = trim((string) ($invitation->venue_address ?? ''));
+
+        if ($name !== '' && $address !== '') {
+            return "{$name} ({$address})";
+        }
+
+        return $name !== '' ? $name : $address;
+    }
+
+    private function humanizeEventTitle(string $title): string
+    {
+        $trimmed = trim($title);
+
+        // Convert ALL CAPS titles like "AKAD NIKAH" into "Akad Nikah" for neat WhatsApp typography
+        if ($trimmed !== '' && $trimmed === mb_strtoupper($trimmed)) {
+            return Str::title(mb_strtolower($trimmed));
+        }
+
+        return $trimmed;
     }
 
     private function baseUrl(string $domain): string

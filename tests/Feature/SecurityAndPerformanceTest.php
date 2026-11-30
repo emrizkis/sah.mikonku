@@ -148,11 +148,20 @@ class SecurityAndPerformanceTest extends TestCase
     public function test_admin_dashboard_loads_cleanly_under_strict_eloquent_mode(): void
     {
         $admin = User::factory()->create(['is_admin' => true]);
-        Invitation::factory()->primary()->create();
+        $invitation = Invitation::factory()->primary()->create();
 
         $this->actingAs($admin)
             ->get("{$this->adminHost}/")
             ->assertOk()
             ->assertSee('Dashboard');
+
+        // Numeric IDs must return 404 (anti-enumeration), while ULIDs resolve cleanly
+        $this->actingAs($admin)
+            ->get("{$this->adminHost}/invitations/{$invitation->id}/edit")
+            ->assertNotFound();
+
+        $this->actingAs($admin)
+            ->get("{$this->adminHost}/invitations/{$invitation->ulid}/edit")
+            ->assertOk();
     }
 }

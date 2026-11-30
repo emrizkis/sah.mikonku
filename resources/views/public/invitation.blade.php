@@ -6,14 +6,29 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $invitation->title }}</title>
 
-    {{-- Open Graph Meta Tags untuk Preview WhatsApp --}}
+    {{-- Open Graph & Twitter Meta Tags untuk Preview WhatsApp (Large Card) --}}
+    <meta name="description" content="{{ $invitation->og_description ?: 'Klik untuk melihat detail undangan dan memberikan doa restu.' }}">
+    <meta property="og:site_name" content="{{ $invitation->title }}">
     <meta property="og:title" content="{{ $invitation->og_title ?: $invitation->title }}">
     <meta property="og:description" content="{{ $invitation->og_description ?: 'Klik untuk melihat detail undangan dan memberikan doa restu.' }}">
     @if ($ogImageUrl)
         <meta property="og:image" content="{{ $ogImageUrl }}">
+        @if (\Illuminate\Support\Str::startsWith($ogImageUrl, 'https://'))
+            <meta property="og:image:secure_url" content="{{ $ogImageUrl }}">
+        @endif
+        <meta property="og:image:width" content="1200">
+        <meta property="og:image:height" content="630">
+        <meta property="og:image:alt" content="{{ $invitation->og_title ?: $invitation->title }}">
     @endif
-    <meta property="og:url" content="{{ $canonicalUrl }}">
+    <meta property="og:url" content="{{ request()->fullUrl() }}">
     <meta property="og:type" content="website">
+    <meta property="og:locale" content="id_ID">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ $invitation->og_title ?: $invitation->title }}">
+    <meta name="twitter:description" content="{{ $invitation->og_description ?: 'Klik untuk melihat detail undangan dan memberikan doa restu.' }}">
+    @if ($ogImageUrl)
+        <meta name="twitter:image" content="{{ $ogImageUrl }}">
+    @endif
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
