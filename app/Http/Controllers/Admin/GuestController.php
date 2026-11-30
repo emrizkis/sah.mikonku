@@ -72,6 +72,8 @@ class GuestController extends Controller
             rawNames: (string) $request->validated('raw_names'),
             groupLabel: $request->validated('group_label'),
             createdBy: $request->user()?->id,
+            namePrefix: $request->validated('name_prefix'),
+            nameSuffix: $request->validated('name_suffix'),
         );
 
         return back()->with('status', "{$count} tamu berhasil diimpor.");

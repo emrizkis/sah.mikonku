@@ -61,16 +61,68 @@
                     <input type="file" id="bulk-vcf-input" accept=".vcf,text/vcard,text/x-vcard" multiple class="hidden" onchange="handleBulkVcfFiles(event)">
                 </div>
             </div>
-            <p class="text-xs text-slate-500 mb-3">Satu tamu per baris. Format opsional dengan WA: <code>Nama Tamu | 08123456789</code> (awalan 08 otomatis jadi 628).</p>
+            <p class="text-xs text-slate-500 mb-3">Satu tamu per baris. Format opsional: <code>Nama Tamu | 08123456789</code> atau <code>Nama Tamu | 08123456789 | Grup</code>.</p>
             <form method="POST" action="{{ route('admin.invitations.guests.bulk', $invitation) }}" class="space-y-3">
                 @csrf
                 <textarea id="guest-bulk-names" name="raw_names" rows="4" required
-                          placeholder="Bapak Andi Wijaya | 081211112222&#10;Ibu Dewi Lestari&#10;Alumni Fisika IPB 53"
+                          oninput="updateBulkPreview()"
+                          placeholder="Andi Wijaya | 081211112222&#10;Dewi Lestari&#10;Alumni Fisika IPB 53"
                           class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-sage-600 focus:outline-none"></textarea>
-                <div class="flex flex-col sm:flex-row gap-3">
-                    <input type="text" name="group_label" placeholder="Label grup untuk batch ini (opsional)"
-                           class="flex-1 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-sage-600 focus:outline-none">
-                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium cursor-pointer">
+
+                {{-- Optional Bulk Fields: Prefix, Suffix, and Group --}}
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div>
+                        <label for="bulk-prefix" class="block text-[11px] font-medium text-slate-600 mb-1">Sapaan / Prefix (Opsional)</label>
+                        <input type="text" id="bulk-prefix" name="name_prefix" oninput="updateBulkPreview()"
+                               placeholder="mis. Bapak / Ibu / Kak"
+                               class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sage-600 focus:outline-none">
+                        <div class="flex flex-wrap gap-1 mt-1.5">
+                            @foreach (['Bapak', 'Ibu', 'Bapak/Ibu', 'Mas', 'Mbak'] as $chip)
+                                <button type="button" onclick="setBulkField('bulk-prefix', {{ \Illuminate\Support\Js::from($chip) }})"
+                                        class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-sage-100 text-[10px] font-medium text-slate-600 hover:text-sage-800 cursor-pointer">
+                                    {{ $chip }}
+                                </button>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="bulk-suffix" class="block text-[11px] font-medium text-slate-600 mb-1">Akhiran / Suffix (Opsional)</label>
+                        <input type="text" id="bulk-suffix" name="name_suffix" oninput="updateBulkPreview()"
+                               placeholder="mis. & Keluarga / & Partner"
+                               class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sage-600 focus:outline-none">
+                        <div class="flex flex-wrap gap-1 mt-1.5">
+                            @foreach (['& Keluarga', '& Partner', '& Istri', '& Suami'] as $chip)
+                                <button type="button" onclick="setBulkField('bulk-suffix', {{ \Illuminate\Support\Js::from($chip) }})"
+                                        class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-sage-100 text-[10px] font-medium text-slate-600 hover:text-sage-800 cursor-pointer">
+                                    {{ $chip }}
+                                </button>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="bulk-group" class="block text-[11px] font-medium text-slate-600 mb-1">Grup Opsional (Massal)</label>
+                        <input type="text" id="bulk-group" name="group_label" oninput="updateBulkPreview()"
+                               placeholder="mis. Keluarga / Kantor / Kampus"
+                               class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sage-600 focus:outline-none">
+                        <div class="flex flex-wrap gap-1 mt-1.5">
+                            @foreach (['Keluarga', 'Kantor', 'Kampus', 'Tetangga'] as $chip)
+                                <button type="button" onclick="setBulkField('bulk-group', {{ \Illuminate\Support\Js::from($chip) }})"
+                                        class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-sage-100 text-[10px] font-medium text-slate-600 hover:text-sage-800 cursor-pointer">
+                                    {{ $chip }}
+                                </button>
+                            @endforeach
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
+                    <p id="bulk-preview-text" class="text-xs text-slate-500 hidden">
+                        Contoh hasil: <strong id="bulk-preview-name" class="text-slate-800"></strong>
+                        <span id="bulk-preview-group" class="ml-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 hidden"></span>
+                    </p>
+                    <button type="submit" class="sm:ml-auto px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium cursor-pointer">
                         Impor Daftar Tamu
                     </button>
                 </div>
@@ -367,7 +419,52 @@
         const existing = textarea.value.trim();
         textarea.value = existing ? existing + '\n' + lines.join('\n') : lines.join('\n');
         textarea.focus();
+        updateBulkPreview();
         showGuestToast(`${entries.length} kontak ditambahkan! Cek nama lalu klik "Impor Daftar Tamu".`);
+    }
+
+    function setBulkField(inputId, value) {
+        const el = document.getElementById(inputId);
+        if (!el) return;
+        el.value = el.value.trim() === value ? '' : value;
+        updateBulkPreview();
+    }
+
+    function updateBulkPreview() {
+        const raw = (document.getElementById('guest-bulk-names')?.value || '').trim();
+        const prefix = (document.getElementById('bulk-prefix')?.value || '').trim();
+        const suffix = (document.getElementById('bulk-suffix')?.value || '').trim();
+        const group = (document.getElementById('bulk-group')?.value || '').trim();
+
+        const wrap = document.getElementById('bulk-preview-text');
+        const nameEl = document.getElementById('bulk-preview-name');
+        const groupEl = document.getElementById('bulk-preview-group');
+        if (!wrap || !nameEl || !groupEl) return;
+
+        const firstLine = raw.split(/\r?\n/).map(l => l.trim()).find(Boolean);
+        if (!firstLine && !prefix && !suffix && !group) {
+            wrap.classList.add('hidden');
+            return;
+        }
+
+        const parts = (firstLine || 'Andi Wijaya').split('|').map(p => p.trim());
+        let sample = parts[0] || 'Andi Wijaya';
+        if (prefix && !sample.toLowerCase().startsWith(prefix.toLowerCase() + ' ')) {
+            sample = `${prefix} ${sample}`;
+        }
+        if (suffix && !sample.toLowerCase().endsWith(' ' + suffix.toLowerCase())) {
+            sample = `${sample} ${suffix}`;
+        }
+
+        const resolvedGroup = (parts[2] && parts[2] !== '') ? parts[2] : group;
+        nameEl.textContent = `"${sample}"`;
+        if (resolvedGroup) {
+            groupEl.textContent = `Grup: ${resolvedGroup}`;
+            groupEl.classList.remove('hidden');
+        } else {
+            groupEl.classList.add('hidden');
+        }
+        wrap.classList.remove('hidden');
     }
 
     function decodeQuotedPrintable(input) {

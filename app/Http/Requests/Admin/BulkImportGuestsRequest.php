@@ -24,6 +24,8 @@ class BulkImportGuestsRequest extends FormRequest
     {
         return [
             'raw_names' => ['required', 'string', 'max:20000'],
+            'name_prefix' => ['nullable', 'string', 'max:50'],
+            'name_suffix' => ['nullable', 'string', 'max:50'],
             'group_label' => ['nullable', 'string', 'max:100'],
         ];
     }

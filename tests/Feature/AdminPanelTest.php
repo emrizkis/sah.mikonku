@@ -114,7 +114,9 @@ class AdminPanelTest extends TestCase
 
         $this->actingAs($admin)
             ->post("{$this->adminHost}/invitations/{$invitation->ulid}/guests/bulk", [
-                'raw_names' => "Bapak Andi | 0812-3456-789\nIbu Sari",
+                'raw_names' => "Andi | 0812-3456-789\nBapak Sari | 0812999888 | VIP",
+                'name_prefix' => 'Bapak',
+                'name_suffix' => '& Keluarga',
                 'group_label' => 'Keluarga',
             ])
             ->assertRedirect();
@@ -122,9 +124,16 @@ class AdminPanelTest extends TestCase
         $this->assertDatabaseCount('invitation_guests', 2);
         $this->assertDatabaseHas('invitation_guests', [
             'invitation_id' => $invitation->id,
-            'name' => 'Bapak Andi',
+            'name' => 'Bapak Andi & Keluarga',
             'phone' => '628123456789',
             'group_label' => 'Keluarga',
+            'created_by' => $admin->id,
+        ]);
+        $this->assertDatabaseHas('invitation_guests', [
+            'invitation_id' => $invitation->id,
+            'name' => 'Bapak Sari & Keluarga',
+            'phone' => '62812999888',
+            'group_label' => 'VIP',
             'created_by' => $admin->id,
         ]);
 
@@ -141,7 +150,7 @@ class AdminPanelTest extends TestCase
             ->get("{$this->adminHost}/invitations/{$invitation->ulid}/guests?created_by={$otherAdmin->ulid}")
             ->assertOk()
             ->assertSee('Tamu Aurelia')
-            ->assertDontSee('Ibu Sari');
+            ->assertDontSee('Bapak Sari');
 
         $rsvp = InvitationRsvp::query()->create([
             'invitation_id' => $invitation->id,
