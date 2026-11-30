@@ -71,7 +71,7 @@ class MediaStorageService implements MediaStorageContract
             return null;
         }
 
-        return '/storage/'.ltrim($trimmed, '/');
+        return '/media/'.ltrim($trimmed, '/');
     }
 
     public function absoluteUrl(?string $path, ?string $hostOverride = null): ?string

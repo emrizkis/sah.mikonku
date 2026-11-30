@@ -97,7 +97,15 @@ class SecurityAndPerformanceTest extends TestCase
 
         Storage::disk('public')->assertExists('secret.txt');
         $this->assertNull($media->url('../../.env'));
-        $this->assertSame('/storage/images/banks/logo.png', $media->url('images/banks/logo.png'));
+        $this->assertSame('/media/images/banks/logo.png', $media->url('images/banks/logo.png'));
+
+        Storage::disk('public')->put('audio/sample.mp3', 'fake-mp3-bytes');
+        $this->get("{$this->invitationHost}/media/audio/sample.mp3")
+            ->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+
+        $this->get("{$this->invitationHost}/media/secret.txt")->assertNotFound();
+        $this->get("{$this->invitationHost}/media/../../.env")->assertNotFound();
     }
 
     public function test_xlsx_exporter_neutralizes_spreadsheet_formula_injection(): void

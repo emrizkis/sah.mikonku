@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\InvitationController as AdminInvitationController
 use App\Http\Controllers\Admin\RoleController as AdminRoleController;
 use App\Http\Controllers\Admin\RsvpController as AdminRsvpController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
+use App\Http\Controllers\MediaController;
 use App\Http\Controllers\Public\InvitationController as PublicInvitationController;
 use App\Http\Controllers\Public\RsvpController as PublicRsvpController;
 use App\Services\InvitationUrlBuilder;
@@ -24,6 +25,10 @@ Route::domain((string) config('wedding.domains.invitation'))
     ->name('invitation.')
     ->group(function (): void {
         Route::get('/', [PublicInvitationController::class, 'showPrimary'])->name('primary');
+
+        Route::get('/media/{path}', MediaController::class)
+            ->where('path', '.*')
+            ->name('media.show');
 
         Route::get('/{slug}/rsvps', [PublicRsvpController::class, 'index'])
             ->where('slug', '[a-z0-9-]+')
@@ -48,6 +53,10 @@ Route::domain((string) config('wedding.domains.invitation'))
 Route::domain((string) config('wedding.domains.admin'))
     ->name('admin.')
     ->group(function (): void {
+        Route::get('/media/{path}', MediaController::class)
+            ->where('path', '.*')
+            ->name('media.show');
+
         Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
         Route::post('/login', [AuthController::class, 'login'])
             ->middleware('throttle:admin-login')

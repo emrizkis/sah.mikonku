@@ -42,8 +42,8 @@ class AddSecurityHeaders
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }
 
-        // Prevent browsers/proxies from caching authenticated admin pages
-        if ($request->getHost() === (string) config('wedding.domains.admin')) {
+        // Prevent browsers/proxies from caching authenticated admin pages (except static /media/* assets)
+        if ($request->getHost() === (string) config('wedding.domains.admin') && ! $request->is('media/*')) {
             $response->headers->set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
             $response->headers->set('Pragma', 'no-cache');
         }
