@@ -23,7 +23,8 @@ mkdir -p storage/app/private/exports \
          storage/logs
 chmod -R 755 storage bootstrap/cache
 
-"$PHP_BIN" artisan storage:link --force || true
+"$PHP_BIN" artisan package:discover --ansi || true
+ln -sfn ../storage/app/public public/storage
 ln -sfn ../storage/app/public sah/storage
 
 echo ">>> [4/5] Running pending database migrations..."
