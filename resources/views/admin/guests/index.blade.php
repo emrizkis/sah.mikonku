@@ -98,11 +98,28 @@
 
     {{-- Guests List --}}
     <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-        <div class="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <form method="GET" action="{{ route('admin.invitations.guests.index', $invitation) }}" class="flex gap-2 w-full sm:w-80">
+        <div class="p-4 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <form method="GET" action="{{ route('admin.invitations.guests.index', $invitation) }}" class="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
                 <input type="text" name="q" value="{{ $search }}" placeholder="Cari nama tamu atau grup..."
-                       class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-sage-600 focus:outline-none">
-                <button type="submit" class="px-4 py-2 rounded-xl bg-slate-800 text-white text-xs font-medium cursor-pointer flex-shrink-0">Cari</button>
+                       class="w-full sm:w-64 rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-sage-600 focus:outline-none">
+                <select name="created_by" onchange="this.form.submit()"
+                        class="w-full sm:w-52 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:border-sage-600 focus:outline-none">
+                    <option value="">Semua Penginput</option>
+                    @foreach ($creators as $creator)
+                        <option value="{{ $creator->ulid }}" @selected($creatorFilter === $creator->ulid)>
+                            Input: {{ $creator->name }}
+                        </option>
+                    @endforeach
+                </select>
+                <div class="flex gap-2">
+                    <button type="submit" class="flex-1 sm:flex-none px-4 py-2 rounded-xl bg-slate-800 text-white text-xs font-medium cursor-pointer">Cari</button>
+                    @if ($search !== '' || $creatorFilter !== '')
+                        <a href="{{ route('admin.invitations.guests.index', $invitation) }}"
+                           class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50">
+                            Reset
+                        </a>
+                    @endif
+                </div>
             </form>
             <span class="text-xs text-slate-500">Total: <strong>{{ $guests->total() }}</strong> tamu</span>
         </div>
@@ -125,6 +142,9 @@
                                 @endif
                                 @if ($guest->phone)
                                     <span>{{ $guest->phone }}</span>
+                                @endif
+                                @if ($guest->creator)
+                                    <span class="px-2 py-0.5 rounded bg-sage-50 text-sage-800">Input: {{ $guest->creator->name }}</span>
                                 @endif
                             </div>
                         </div>
@@ -179,6 +199,7 @@
                     <tr>
                         <th class="px-5 py-3 text-left">Nama Tamu</th>
                         <th class="px-5 py-3 text-left">Grup / WA</th>
+                        <th class="px-5 py-3 text-left">Diinput Oleh</th>
                         <th class="px-5 py-3 text-center">Status Kirim</th>
                         <th class="px-5 py-3 text-right">Bagikan Link</th>
                     </tr>
@@ -197,6 +218,13 @@
                                     <span class="inline-block px-2 py-0.5 rounded bg-slate-100 text-slate-700 mr-1">{{ $guest->group_label }}</span>
                                 @endif
                                 {{ $guest->phone ?: '-' }}
+                            </td>
+                            <td class="px-5 py-3.5 text-xs text-slate-600 whitespace-nowrap">
+                                @if ($guest->creator)
+                                    <span class="inline-block px-2 py-0.5 rounded bg-sage-50 text-sage-800 font-medium">{{ $guest->creator->name }}</span>
+                                @else
+                                    <span class="text-slate-400">-</span>
+                                @endif
                             </td>
                             <td class="px-5 py-3.5 text-center">
                                 @can('manageGuests', $invitation)
@@ -243,7 +271,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="4" class="px-5 py-10 text-center text-slate-500">Belum ada tamu terdaftar.</td>
+                            <td colspan="5" class="px-5 py-10 text-center text-slate-500">Belum ada tamu terdaftar.</td>
                         </tr>
                     @endforelse
                 </tbody>

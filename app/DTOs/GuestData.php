@@ -11,6 +11,7 @@ final readonly class GuestData
         public ?string $phone = null,
         public ?string $groupLabel = null,
         public bool $isSent = false,
+        public ?int $createdBy = null,
     ) {}
 
     /**
@@ -23,6 +24,7 @@ final readonly class GuestData
             'phone' => self::normalizeIndonesianPhone($this->phone),
             'group_label' => $this->groupLabel !== null && trim($this->groupLabel) !== '' ? trim($this->groupLabel) : null,
             'is_sent' => $this->isSent,
+            'created_by' => $this->createdBy,
         ];
     }
 

@@ -6,14 +6,26 @@ namespace App\Contracts\Repositories;
 
 use App\Models\Invitation;
 use App\Models\InvitationGuest;
+use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 
 interface GuestRepositoryContract
 {
     /**
      * @return LengthAwarePaginator<int, InvitationGuest>
      */
-    public function paginateForInvitation(Invitation $invitation, ?string $search = null, int $perPage = 25): LengthAwarePaginator;
+    public function paginateForInvitation(
+        Invitation $invitation,
+        ?string $search = null,
+        ?int $createdBy = null,
+        int $perPage = 25,
+    ): LengthAwarePaginator;
+
+    /**
+     * @return Collection<int, User>
+     */
+    public function getCreatorsForInvitation(Invitation $invitation): Collection;
 
     /**
      * @param  array<string, mixed>  $attributes

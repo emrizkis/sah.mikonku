@@ -8,7 +8,9 @@ use App\Contracts\Repositories\GuestRepositoryContract;
 use App\DTOs\GuestData;
 use App\Models\Invitation;
 use App\Models\InvitationGuest;
+use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class GuestService
@@ -20,9 +22,17 @@ class GuestService
     /**
      * @return LengthAwarePaginator<int, InvitationGuest>
      */
-    public function paginate(Invitation $invitation, ?string $search = null): LengthAwarePaginator
+    public function paginate(Invitation $invitation, ?string $search = null, ?int $createdBy = null): LengthAwarePaginator
     {
-        return $this->guests->paginateForInvitation($invitation, $search);
+        return $this->guests->paginateForInvitation($invitation, $search, $createdBy);
+    }
+
+    /**
+     * @return Collection<int, User>
+     */
+    public function listCreators(Invitation $invitation): Collection
+    {
+        return $this->guests->getCreatorsForInvitation($invitation);
     }
 
     public function add(Invitation $invitation, GuestData $dto): InvitationGuest
@@ -30,12 +40,16 @@ class GuestService
         return $this->guests->create($invitation, $dto->toArray());
     }
 
-    public function bulkImport(Invitation $invitation, string $rawNames, ?string $groupLabel = null): int
-    {
+    public function bulkImport(
+        Invitation $invitation,
+        string $rawNames,
+        ?string $groupLabel = null,
+        ?int $createdBy = null,
+    ): int {
         $lines = preg_split('/\r\n|\r|\n/', $rawNames) ?: [];
         $count = 0;
 
-        DB::transaction(function () use ($invitation, $lines, $groupLabel, &$count): void {
+        DB::transaction(function () use ($invitation, $lines, $groupLabel, $createdBy, &$count): void {
             foreach ($lines as $line) {
                 $clean = trim($line);
                 if ($clean === '') {
@@ -47,6 +61,7 @@ class GuestService
                     name: $parts[0],
                     phone: $parts[1] ?? null,
                     groupLabel: $groupLabel,
+                    createdBy: $createdBy,
                 );
 
                 $this->guests->create($invitation, $dto->toArray());

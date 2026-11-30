@@ -9,6 +9,7 @@ use App\Http\Requests\Admin\BulkImportGuestsRequest;
 use App\Http\Requests\Admin\StoreGuestRequest;
 use App\Models\Invitation;
 use App\Models\InvitationGuest;
+use App\Models\User;
 use App\Services\GuestService;
 use App\Services\InvitationUrlBuilder;
 use Illuminate\Http\RedirectResponse;
@@ -29,10 +30,24 @@ class GuestController extends Controller
 
         $invitation->loadMissing('events');
         $search = $request->string('q')->toString();
+        $creatorUlid = $request->string('created_by')->trim()->toString();
+
+        $creators = $this->service->listCreators($invitation);
+        $selectedCreator = $creatorUlid !== ''
+            ? $creators->firstWhere('ulid', $creatorUlid)
+            : null;
+
+        // If filter ULID doesn't match any creator of this invitation, fallback to querying users cleanly
+        $createdById = $selectedCreator?->id;
+        if ($creatorUlid !== '' && $createdById === null) {
+            $createdById = User::query()->without('role')->where('ulid', $creatorUlid)->value('id') ?? -1;
+        }
 
         return view('admin.guests.index', [
             'invitation' => $invitation,
-            'guests' => $this->service->paginate($invitation, $search),
+            'guests' => $this->service->paginate($invitation, $search, $createdById),
+            'creators' => $creators,
+            'creatorFilter' => $creatorUlid,
             'search' => $search,
             'urls' => $this->urls,
             'sampleWaMessage' => $this->urls->whatsappMessage($invitation, 'Keluarga Besar Tamu Undangan'),
@@ -56,6 +71,7 @@ class GuestController extends Controller
             invitation: $invitation,
             rawNames: (string) $request->validated('raw_names'),
             groupLabel: $request->validated('group_label'),
+            createdBy: $request->user()?->id,
         );
 
         return back()->with('status', "{$count} tamu berhasil diimpor.");

@@ -125,7 +125,23 @@ class AdminPanelTest extends TestCase
             'name' => 'Bapak Andi',
             'phone' => '628123456789',
             'group_label' => 'Keluarga',
+            'created_by' => $admin->id,
         ]);
+
+        // Another admin adds a guest; filtering by creator ULID returns only matching guests
+        $otherAdmin = User::factory()->create(['is_admin' => true, 'name' => 'Aurelia']);
+        $this->actingAs($otherAdmin)
+            ->post("{$this->adminHost}/invitations/{$invitation->ulid}/guests", [
+                'name' => 'Tamu Aurelia',
+                'phone' => '085612345678',
+            ])
+            ->assertRedirect();
+
+        $this->actingAs($admin)
+            ->get("{$this->adminHost}/invitations/{$invitation->ulid}/guests?created_by={$otherAdmin->ulid}")
+            ->assertOk()
+            ->assertSee('Tamu Aurelia')
+            ->assertDontSee('Ibu Sari');
 
         $rsvp = InvitationRsvp::query()->create([
             'invitation_id' => $invitation->id,

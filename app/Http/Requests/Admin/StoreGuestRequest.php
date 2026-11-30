@@ -36,6 +36,7 @@ class StoreGuestRequest extends FormRequest
             name: (string) $this->validated('name'),
             phone: $this->validated('phone'),
             groupLabel: $this->validated('group_label'),
+            createdBy: $this->user()?->id,
         );
     }
 }

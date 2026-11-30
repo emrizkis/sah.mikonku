@@ -23,6 +23,7 @@ class InvitationGuest extends Model
         'phone',
         'group_label',
         'is_sent',
+        'created_by',
     ];
 
     /**
@@ -41,5 +42,13 @@ class InvitationGuest extends Model
     public function invitation(): BelongsTo
     {
         return $this->belongsTo(Invitation::class);
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
     }
 }
