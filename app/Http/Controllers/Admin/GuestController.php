@@ -1,0 +1,73 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\BulkImportGuestsRequest;
+use App\Http\Requests\Admin\StoreGuestRequest;
+use App\Models\Invitation;
+use App\Models\InvitationGuest;
+use App\Services\GuestService;
+use App\Services\InvitationUrlBuilder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+class GuestController extends Controller
+{
+    public function __construct(
+        private readonly GuestService $service,
+        private readonly InvitationUrlBuilder $urls,
+    ) {}
+
+    public function index(Request $request, Invitation $invitation): View
+    {
+        $search = $request->string('q')->toString();
+
+        return view('admin.guests.index', [
+            'invitation' => $invitation,
+            'guests' => $this->service->paginate($invitation, $search),
+            'search' => $search,
+            'urls' => $this->urls,
+        ]);
+    }
+
+    public function store(StoreGuestRequest $request, Invitation $invitation): RedirectResponse
+    {
+        $guest = $this->service->add($invitation, $request->toDto());
+
+        return back()->with('status', "Tamu \"{$guest->name}\" berhasil ditambahkan.");
+    }
+
+    public function bulkImport(BulkImportGuestsRequest $request, Invitation $invitation): RedirectResponse
+    {
+        $count = $this->service->bulkImport(
+            invitation: $invitation,
+            rawNames: (string) $request->validated('raw_names'),
+            groupLabel: $request->validated('group_label'),
+        );
+
+        return back()->with('status', "{$count} tamu berhasil diimpor.");
+    }
+
+    public function toggleSent(Invitation $invitation, InvitationGuest $guest): RedirectResponse
+    {
+        abort_unless($guest->invitation_id === $invitation->id, 404);
+
+        $this->service->toggleSent($guest);
+
+        return back()->with('status', "Status kirim tamu \"{$guest->name}\" diperbarui.");
+    }
+
+    public function destroy(Invitation $invitation, InvitationGuest $guest): RedirectResponse
+    {
+        abort_unless($guest->invitation_id === $invitation->id, 404);
+
+        $name = $guest->name;
+        $this->service->delete($guest);
+
+        return back()->with('status', "Tamu \"{$name}\" berhasil dihapus.");
+    }
+}
