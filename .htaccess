@@ -1,0 +1,24 @@
+Options -Indexes
+
+# Block direct web access to dotfiles (.env, .git, etc.)
+<FilesMatch "^\.(?!well-known)">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Block direct web access to Laravel internal directories & sensitive root files
+    RewriteRule ^(app|bootstrap|config|database|docker|docs|resources|routes|scripts|storage|tests|vendor)(/|$) - [F,L,NC]
+    RewriteRule ^(artisan|composer\.(json|lock)|package(-lock)?\.json|phpunit\.xml|vite\.config\.js|compose\.yaml|Makefile|pint\.json|README\.md|DEPLOY_HOSTINGER\.md)$ - [F,L,NC]
+
+    # Redirect www.mikonku.com -> https://mikonku.com
+    RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+    RewriteRule ^ https://%1%{REQUEST_URI} [L,R=301]
+
+    # Route all remaining requests cleanly into Laravel's public/ directory
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>

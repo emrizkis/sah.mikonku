@@ -1,4 +1,4 @@
-.PHONY: build up down restart status shell migrate fresh test npm-install npm-build logs
+.PHONY: build up down restart status shell migrate fresh test npm-install npm-build logs build-hostinger
 
 build:
 	@bash scripts/podman.sh build
@@ -41,3 +41,6 @@ npm-build:
 
 logs:
 	@bash scripts/podman.sh logs $(svc)
+
+build-hostinger:
+	@bash scripts/build-hostinger.sh

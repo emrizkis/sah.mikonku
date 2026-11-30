@@ -8,6 +8,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -21,6 +22,10 @@ class AppServiceProvider extends ServiceProvider
     {
         // Catch N+1 lazy-loading, silent attribute discard, and missing attribute bugs during dev & test
         Model::shouldBeStrict(! $this->app->isProduction());
+
+        if (config('wedding.scheme') === 'https') {
+            URL::forceScheme('https');
+        }
 
         $this->configureRateLimiters();
     }

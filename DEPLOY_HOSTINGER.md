@@ -1,136 +1,84 @@
-# Panduan Deploy ke Hostinger Shared Hosting (hPanel)
+# Panduan Deploy ke Hostinger via GitHub (Paling Praktis!)
 
-Aplikasi ini dirancang dengan **single codebase multi-domain**:
-- **`mikonku.com`** → Admin Panel (kelola undangan, upload gambar/audio MP3, daftar tamu, moderasi & export Excel RSVP)
-- **`sah.mikonku.com`** → Undangan Pernikahan Publik (`sah.mikonku.com/` untuk undangan utama & `sah.mikonku.com/{slug}?to=Nama+Tamu`)
+Deploy lewat **GitHub Integration** di Hostinger hPanel hanya butuh beberapa menit, dan setiap kali ada perubahan kode di masa depan Anda cukup `git push` lalu klik **Deploy**.
 
 ---
 
-## 1. Persiapan Build Sebelum Upload (di Lokal via Podman)
+## Langkah 1 — Push Kode ke GitHub (dari Lokal)
 
-Hostinger Shared Hosting tidak menjalankan Node.js, sehingga aset Tailwind/Vite harus di-build terlebih dahulu di lokal:
+Pastikan aset Tailwind terbaru sudah terkompilasi (`public/build/` sekarang ikut di-commit ke Git supaya Hostinger tidak perlu Node.js):
 
 ```bash
 make npm-build
+git add .
+git commit -m "Ready for Hostinger production deploy"
+git push origin main
 ```
-
-Pastikan folder `public/build/` ter-generate dengan file `manifest.json` dan aset CSS/JS.
 
 ---
 
-## 2. Struktur Folder yang Direkomendasikan di Hostinger
+## Langkah 2 — Bersihkan `public_html` di Hostinger (Hanya Pertama Kali)
 
-Jangan letakkan file `.env`, `app/`, `vendor/` langsung di dalam `public_html` agar aman. Gunakan struktur berikut di home directory akun Hostinger (`/home/uXXXXXXXXX/`):
-
-```text
-/home/uXXXXXXXXX/
-├── sah_mikonku/                 <-- seluruh source code Laravel (tanpa folder docs/ & docker/)
-│   ├── app/
-│   ├── bootstrap/
-│   ├── config/
-│   ├── database/
-│   ├── public/                  <-- isinya dipindahkan/symlink ke public_html
-│   ├── resources/
-│   ├── routes/
-│   ├── storage/
-│   ├── vendor/
-│   └── .env
-└── domains/
-    └── mikonku.com/
-        └── public_html/         <-- Document Root untuk mikonku.com & sah.mikonku.com
-```
-
-### Langkah Setup Subdomain `sah.mikonku.com` di hPanel
-1. Buka **hPanel → Domains → Subdomains**.
-2. Buat subdomain **`sah`** untuk domain **`mikonku.com`**.
-3. Centang **Custom folder for subdomain** dan arahkan **persis ke folder yang sama** dengan domain utama:
-   `domains/mikonku.com/public_html`
-   > Dengan mengarahkan kedua domain ke `public_html` yang sama, Laravel secara otomatis memisahkan route berdasarkan `ADMIN_DOMAIN` dan `INVITATION_DOMAIN`!
-4. Aktifkan **SSL (HTTPS)** untuk kedua domain (`mikonku.com` dan `sah.mikonku.com`).
-5. Pastikan versi PHP di **hPanel → Advanced → PHP Configuration** diset ke **PHP 8.3** (ekstensi aktif: `pdo_mysql`, `mbstring`, `fileinfo`, `gd`, `zip`, `xml`, `intl`, `openssl`).
+Sebelum menghubungkan Git di Hostinger:
+1. Buka **File Manager** di hPanel.
+2. Hapus file/folder percobaan sebelumnya di `public_html/` (mis. `default.php`, `create_storage_link.php`, atau folder `sah_mikonku` jika tadi sempat dibuat) agar `public_html` benar-benar kosong untuk clone Git pertama kali.
+   *(Hostinger mewajibkan folder target kosong saat pertama kali konek Git).*
 
 ---
 
-## 3. Setup `public_html/index.php` dan Storage Symlink
+## Langkah 3 — Hubungkan GitHub di Hostinger hPanel
 
-1. Salin seluruh isi folder `sah_mikonku/public/` (termasuk `.htaccess` dan `build/`) ke `domains/mikonku.com/public_html/`.
-2. Edit `domains/mikonku.com/public_html/index.php`, sesuaikan path menuju folder aplikasi Laravel:
+1. Buka **hPanel → Tingkat lanjut (Advanced) → Git** (atau klik tombol **Deploy / Git** di File Manager).
+2. Pilih **GitHub**, pilih repository **`sah.mikonku`**, branch **`main`**.
+3. **Install Path**: biarkan **kosong** (otomatis deploy ke `public_html/`).
+4. Klik **Buat (Create)** lalu klik **Deploy**.
+   - Root `.htaccess` otomatis melindungi `.env`, `app/`, `vendor/`, `storage/`, `.git` dari akses publik, me-redirect `www.mikonku.com` → `https://mikonku.com`, dan meneruskan `mikonku.com` ke `public/`.
+   - Folder `sah/` di repo otomatis melayani `sah.mikonku.com` (`/public_html/sah`).
 
-```php
-// Ganti __DIR__.'/../...' menjadi path ke folder sah_mikonku
-if (file_exists($maintenance = __DIR__.'/../../../sah_mikonku/storage/framework/maintenance.php')) {
-    require $maintenance;
-}
+---
 
-require __DIR__.'/../../../sah_mikonku/vendor/autoload.php';
+## Langkah 4 — Buat File `.env` di `public_html/`
 
-$app = require_once __DIR__.'/../../../sah_mikonku/bootstrap/app.php';
-```
+1. Di File Manager (`public_html/`), buat file baru bernama **`.env`** (atau upload file lokal `dist/.env.production.ready` lalu rename jadi `.env`).
+2. Pastikan isinya sudah sesuai database Hostinger Anda (`u921870322_sah_mikonku`, `DB_HOST=localhost`, `APP_ENV=production`, `APP_DEBUG=false`, `ADMIN_DOMAIN=mikonku.com`, `INVITATION_DOMAIN=sah.mikonku.com`, `APP_SCHEME=https`, `SESSION_SECURE_COOKIE=true`).
 
-3. Buat symlink `storage` melalui **SSH Hostinger** agar file upload (gambar & MP3) dapat diakses oleh kedua domain:
+---
+
+## Langkah 5 — Jalankan 1 Perintah Setup di Terminal Hostinger
+
+Buka **Web Terminal** (ikon **`>_`** di File Manager hPanel, atau via SSH), lalu jalankan tepat 1 perintah ini:
 
 ```bash
-ln -s /home/uXXXXXXXXX/sah_mikonku/storage/app/public /home/uXXXXXXXXX/domains/mikonku.com/public_html/storage
+cd ~/domains/mikonku.com/public_html && bash scripts/hostinger-post-deploy.sh
 ```
+
+Script tersebut otomatis menjalankan:
+1. `composer install --no-dev --optimize-autoloader`
+2. Membuat symlink `public/storage` **dan** `sah/storage`
+3. `php artisan migrate --force`
+4. `config:cache`, `route:cache`, `view:cache`
+
+> Jika database tadi belum sempat terisi data seeder, jalankan sekali saja di terminal yang sama:
+> ```bash
+> php8.3 artisan db:seed --force
+> ```
 
 ---
 
-## 4. Konfigurasi `.env` Production di Hostinger
+## Langkah 6 — Cek Versi PHP & Uji Live
 
-Buat database MySQL di **hPanel → Databases → Management**, lalu isi `/home/uXXXXXXXXX/sah_mikonku/.env`:
-
-```dotenv
-APP_NAME="Sah Mikonku"
-APP_ENV=production
-APP_KEY=base64:ISI_DENGAN_HASIL_PHP_ARTISAN_KEY_GENERATE
-APP_DEBUG=false
-APP_URL=https://mikonku.com
-APP_SCHEME=https
-APP_PORT=
-APP_TIMEZONE=Asia/Jakarta
-
-ADMIN_DOMAIN=mikonku.com
-INVITATION_DOMAIN=sah.mikonku.com
-
-APP_LOCALE=id
-APP_FALLBACK_LOCALE=id
-
-DB_CONNECTION=mysql
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_DATABASE=uXXXXXXXXX_sah_mikonku
-DB_USERNAME=uXXXXXXXXX_mikonku
-DB_PASSWORD=PASSWORD_DB_KUAT
-
-SESSION_DRIVER=database
-SESSION_LIFETIME=120
-SESSION_DOMAIN=null
-SESSION_SECURE_COOKIE=true
-
-FILESYSTEM_DISK=local
-WEDDING_UPLOAD_DISK=public
-CACHE_STORE=database
-QUEUE_CONNECTION=database
-```
+1. Di **hPanel → Tingkat lanjut → Konfigurasi PHP**: pilih **PHP 8.3**, `upload_max_filesize = 25M`, `post_max_size = 30M`.
+2. Buka **`https://mikonku.com`** → login (`admin@mikonku.com` / `password123`) → **segera ganti password Super Admin** di menu **Kelola Akun**!
+3. Jika musik MP3 belum terpasang (karena folder `docs/` tidak ikut ke Git), upload `lagu.mp3` langsung lewat **Admin → Kelola Undangan → Edit / Upload → Musik Latar**!
+4. Buka **`https://sah.mikonku.com/?to=Bapak+Budi`** untuk cek tampilan undangan & musik.
 
 ---
 
-## 5. Migrasi, Seeding & Optimasi via SSH
+## Cara Update di Masa Depan (Cuma 2 Langkah!)
 
-```bash
-cd /home/uXXXXXXXXX/sah_mikonku
-
-# Install dependensi production (tanpa dev packages)
-composer install --no-dev --optimize-autoloader
-
-# Jalankan migrasi & seeder akun admin + sample undangan
-php artisan migrate --force
-php artisan db:seed --force
-
-# Optimasi cache Laravel untuk performa Shared Hosting
-php artisan config:cache
-php artisan route:cache
-php artisan view:cache
-```
-
-> **PENTING KEAMANAN:** Segera ubah password akun default `admin@mikonku.com` (`password123`) setelah login pertama kali atau buat akun admin baru melalui `php artisan tinker`!
+1. Di lokal:
+   ```bash
+   make npm-build   # hanya jika ada perubahan CSS/Blade Tailwind
+   git add . && git commit -m "Update fitur" && git push origin main
+   ```
+2. Di Hostinger hPanel: klik **Deploy** (atau aktifkan **Auto Deployment Webhook**), lalu jalankan `bash scripts/hostinger-post-deploy.sh` jika ada migrasi baru atau perubahan paket Composer.
