@@ -506,8 +506,8 @@
                 <div class="md:col-span-2 pt-3 border-t border-slate-100">
                     <label class="block text-sm font-medium text-slate-700 mb-1">Template Pesan WhatsApp Kustom (Opsional)</label>
                     <p class="text-xs text-slate-500 mb-2">
-                        Biarkan kosong untuk memakai format otomatis (lengkap dengan nama tamu bold, jadwal 📅⏰📍 Akad &amp; Resepsi, dan link undangan).
-                        Placeholder yang tersedia: <code>{guest_name}</code>, <code>{couple_name}</code>, <code>{events}</code>, <code>{link}</code>, <code>{venue}</code>.
+                        Biarkan kosong untuk memakai format otomatis (lengkap dengan nama tamu bold, salam pembuka &amp; penutup undangan, jadwal 📅⏰📍 acara, dan link undangan).
+                        Placeholder yang tersedia: <code>{guest_name}</code>, <code>{couple_name}</code>, <code>{opening_greeting}</code>, <code>{closing_greeting}</code>, <code>{events}</code>, <code>{link}</code>, <code>{venue}</code>.
                     </p>
                     <textarea name="whatsapp_template" rows="6"
                               placeholder="Kosongkan untuk menggunakan template WhatsApp otomatis..."

@@ -27,6 +27,8 @@ class InvitationUrlBuilderTest extends TestCase
             'is_primary' => true,
             'groom_short_name' => 'Rizki',
             'bride_short_name' => 'Aurelia',
+            'opening_greeting' => "Assalamu'alaikum\nWarahmatullahi Wabarakatuh.",
+            'closing_greeting' => "Wassalamu'alaikum Warahmatullahi Wabarakatuh",
             'venue_name' => 'PONDOK YAPANZA',
             'venue_address' => 'Jl. Abdul Fatah, Tenjolaya, Bogor',
         ]);
@@ -59,12 +61,14 @@ class InvitationUrlBuilderTest extends TestCase
 
         $message = $builder->whatsappMessage($invitation, 'Keluarga Besar Alm. Wa Warsa');
         $this->assertStringContainsString('*Keluarga Besar Alm. Wa Warsa*', $message);
+        $this->assertStringContainsString("Assalamu'alaikum Warahmatullahi Wabarakatuh.", $message);
         $this->assertStringContainsString('*Akad Nikah*', $message);
         $this->assertStringContainsString('📅 Rabu, 09 Desember 2026', $message);
         $this->assertStringContainsString('📍 KUA Tenjolaya', $message);
         $this->assertStringContainsString('*Resepsi*', $message);
         $this->assertStringContainsString('📍 PONDOK YAPANZA (Jl. Abdul Fatah, Tenjolaya, Bogor)', $message);
         $this->assertStringContainsString("https://sah.mikonku.com/?v={$expectedVersion}&to=Keluarga%20Besar%20Alm.%20Wa%20Warsa", $message);
+        $this->assertStringContainsString("Wassalamu'alaikum Warahmatullahi Wabarakatuh", $message);
         $this->assertStringContainsString("Salam hangat,\nRizki & Aurelia", $message);
 
         $waUrl = $builder->whatsappShareUrl($invitation, 'Bapak Budi', '+62 812-3456-7890');

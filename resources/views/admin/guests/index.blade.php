@@ -200,11 +200,19 @@
                                 @endif
                             </div>
                         </div>
+                        @php
+                            $toggleUrl = route('admin.invitations.guests.toggle', [$invitation, $guest]);
+                        @endphp
                         @can('manageGuests', $invitation)
-                            <form method="POST" action="{{ route('admin.invitations.guests.toggle', [$invitation, $guest]) }}">
+                            <form method="POST" action="{{ $toggleUrl }}" onsubmit="toggleGuestSentAsync(event, this)">
                                 @csrf
                                 @method('PATCH')
-                                <button type="submit" class="px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer {{ $guest->is_sent ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600' }}">
+                                <button type="submit"
+                                        data-sent-btn="{{ $guest->ulid }}"
+                                        data-is-sent="{{ $guest->is_sent ? '1' : '0' }}"
+                                        data-label-sent="✓ Terkirim"
+                                        data-label-unsent="Belum"
+                                        class="px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer transition {{ $guest->is_sent ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600' }}">
                                     {{ $guest->is_sent ? '✓ Terkirim' : 'Belum' }}
                                 </button>
                             </form>
@@ -213,17 +221,20 @@
 
                     <div class="grid grid-cols-2 gap-2">
                         <a href="{{ $waLink }}" target="_blank" rel="noopener noreferrer"
+                           @can('manageGuests', $invitation)
+                               onclick="return handleGuestShareAction(event, { mode: 'wa', guestUlid: {{ \Illuminate\Support\Js::from($guest->ulid) }}, guestName: {{ \Illuminate\Support\Js::from($guest->name) }}, toggleUrl: {{ \Illuminate\Support\Js::from($toggleUrl) }}, waUrl: {{ \Illuminate\Support\Js::from($waLink) }} })"
+                           @endcan
                            class="col-span-2 text-center py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">
                             Kirim ke WhatsApp ↗
                         </a>
                         <button type="button"
-                                onclick="adminCopy({{ \Illuminate\Support\Js::from($waMessage) }}, 'Teks undangan WhatsApp disalin!')"
+                                onclick="handleGuestShareAction(event, { mode: 'copy_wa', guestUlid: {{ \Illuminate\Support\Js::from($guest->ulid) }}, guestName: {{ \Illuminate\Support\Js::from($guest->name) }}, toggleUrl: {{ \Illuminate\Support\Js::from($toggleUrl) }}, copyText: {{ \Illuminate\Support\Js::from($waMessage) }}, copyLabel: 'Teks undangan WhatsApp disalin!', canMark: {{ auth()->user()->can('manageGuests', $invitation) ? 'true' : 'false' }} })"
                                 class="py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 cursor-pointer">
                             Salin Teks WA
                         </button>
                         <div class="flex gap-1.5">
                             <button type="button"
-                                    onclick="adminCopy({{ \Illuminate\Support\Js::from($guestLink) }}, 'Link undangan disalin!')"
+                                    onclick="handleGuestShareAction(event, { mode: 'copy_link', guestUlid: {{ \Illuminate\Support\Js::from($guest->ulid) }}, guestName: {{ \Illuminate\Support\Js::from($guest->name) }}, toggleUrl: {{ \Illuminate\Support\Js::from($toggleUrl) }}, copyText: {{ \Illuminate\Support\Js::from($guestLink) }}, copyLabel: 'Link undangan disalin!', canMark: {{ auth()->user()->can('manageGuests', $invitation) ? 'true' : 'false' }} })"
                                     class="flex-1 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 cursor-pointer">
                                 Salin Link
                             </button>
@@ -278,12 +289,18 @@
                                     <span class="text-slate-400">-</span>
                                 @endif
                             </td>
+                            @php $toggleUrl = route('admin.invitations.guests.toggle', [$invitation, $guest]); @endphp
                             <td class="px-5 py-3.5 text-center">
                                 @can('manageGuests', $invitation)
-                                    <form method="POST" action="{{ route('admin.invitations.guests.toggle', [$invitation, $guest]) }}">
+                                    <form method="POST" action="{{ $toggleUrl }}" onsubmit="toggleGuestSentAsync(event, this)">
                                         @csrf
                                         @method('PATCH')
-                                        <button type="submit" class="px-2.5 py-0.5 rounded-full text-xs font-medium cursor-pointer {{ $guest->is_sent ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600' }}">
+                                        <button type="submit"
+                                                data-sent-btn="{{ $guest->ulid }}"
+                                                data-is-sent="{{ $guest->is_sent ? '1' : '0' }}"
+                                                data-label-sent="✓ Sudah Dikirim"
+                                                data-label-unsent="Belum Dikirim"
+                                                class="px-2.5 py-0.5 rounded-full text-xs font-medium cursor-pointer transition {{ $guest->is_sent ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600' }}">
                                             {{ $guest->is_sent ? '✓ Sudah Dikirim' : 'Belum Dikirim' }}
                                         </button>
                                     </form>
@@ -296,16 +313,19 @@
                             <td class="px-5 py-3.5 text-right whitespace-nowrap">
                                 <div class="inline-flex items-center gap-1.5">
                                     <button type="button"
-                                            onclick="adminCopy({{ \Illuminate\Support\Js::from($waMessage) }}, 'Teks WA untuk {{ e($guest->name) }} disalin!')"
+                                            onclick="handleGuestShareAction(event, { mode: 'copy_wa', guestUlid: {{ \Illuminate\Support\Js::from($guest->ulid) }}, guestName: {{ \Illuminate\Support\Js::from($guest->name) }}, toggleUrl: {{ \Illuminate\Support\Js::from($toggleUrl) }}, copyText: {{ \Illuminate\Support\Js::from($waMessage) }}, copyLabel: 'Teks WA disalin!', canMark: {{ auth()->user()->can('manageGuests', $invitation) ? 'true' : 'false' }} })"
                                             class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer">
                                         Salin Teks WA
                                     </button>
                                     <button type="button"
-                                            onclick="adminCopy({{ \Illuminate\Support\Js::from($guestLink) }}, 'Link undangan disalin!')"
+                                            onclick="handleGuestShareAction(event, { mode: 'copy_link', guestUlid: {{ \Illuminate\Support\Js::from($guest->ulid) }}, guestName: {{ \Illuminate\Support\Js::from($guest->name) }}, toggleUrl: {{ \Illuminate\Support\Js::from($toggleUrl) }}, copyText: {{ \Illuminate\Support\Js::from($guestLink) }}, copyLabel: 'Link undangan disalin!', canMark: {{ auth()->user()->can('manageGuests', $invitation) ? 'true' : 'false' }} })"
                                             class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer">
                                         Salin Link
                                     </button>
                                     <a href="{{ $waLink }}" target="_blank" rel="noopener noreferrer"
+                                       @can('manageGuests', $invitation)
+                                           onclick="return handleGuestShareAction(event, { mode: 'wa', guestUlid: {{ \Illuminate\Support\Js::from($guest->ulid) }}, guestName: {{ \Illuminate\Support\Js::from($guest->name) }}, toggleUrl: {{ \Illuminate\Support\Js::from($toggleUrl) }}, waUrl: {{ \Illuminate\Support\Js::from($waLink) }} })"
+                                       @endcan
                                        class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 text-xs font-medium">
                                         WhatsApp ↗
                                     </a>
@@ -334,10 +354,219 @@
             <div class="p-4 border-t border-slate-200">{{ $guests->links() }}</div>
         @endif
     </div>
+
+    {{-- Share & Optional Mark-as-Sent Confirmation Modal --}}
+    <div id="share-sent-modal"
+         class="fixed inset-0 z-50 hidden items-center justify-center p-4"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="share-sent-title">
+        <div id="share-sent-backdrop"
+             onclick="closeShareSentModal()"
+             class="fixed inset-0 bg-slate-950/55 backdrop-blur-[2px] opacity-0 transition-opacity duration-200"></div>
+
+        <div id="share-sent-panel"
+             class="relative z-10 w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl border border-slate-200/80 transform scale-95 opacity-0 transition-all duration-200">
+            <div class="flex flex-col items-center text-center">
+                <div class="h-12 w-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mb-3.5 text-xl">
+                    ✉️
+                </div>
+                <h3 id="share-sent-title" class="text-base font-semibold text-slate-900">Bagikan Undangan</h3>
+                <p id="share-sent-guest" class="text-sm font-medium text-sage-700 mt-1"></p>
+            </div>
+
+            <label class="mt-4 flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 text-left cursor-pointer select-none">
+                <input type="checkbox" id="share-sent-checkbox"
+                       class="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-600">
+                <span class="text-xs sm:text-sm text-slate-700 leading-snug">
+                    <strong class="block text-slate-900">Tandai sebagai "Sudah Dikirim"</strong>
+                    Centang jika ingin menandai tamu ini sudah dikirim (otomatis tanpa reload).
+                </span>
+            </label>
+
+            <div class="mt-5 grid grid-cols-2 gap-2.5">
+                <button type="button"
+                        onclick="closeShareSentModal()"
+                        class="w-full py-2.5 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-sm font-medium text-slate-700 transition cursor-pointer">
+                    Batal
+                </button>
+                <button type="button"
+                        id="share-sent-proceed"
+                        onclick="proceedShareSentModal()"
+                        class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-sm font-semibold text-white shadow-sm transition cursor-pointer">
+                    Lanjutkan
+                </button>
+            </div>
+        </div>
+    </div>
 @endsection
 
 @push('scripts')
 <script>
+    let pendingShareAction = null;
+
+    function applySentButtonState(guestUlid, isSent) {
+        document.querySelectorAll(`button[data-sent-btn="${guestUlid}"]`).forEach(el => {
+            el.dataset.isSent = isSent ? '1' : '0';
+            el.textContent = isSent ? el.dataset.labelSent : el.dataset.labelUnsent;
+            el.classList.toggle('bg-emerald-100', isSent);
+            el.classList.toggle('text-emerald-800', isSent);
+            el.classList.toggle('bg-slate-100', !isSent);
+            el.classList.toggle('text-slate-600', !isSent);
+        });
+    }
+
+    async function sendGuestSentRequest(guestUlid, url, explicitIsSent = null, showToast = true) {
+        const allButtons = document.querySelectorAll(`button[data-sent-btn="${guestUlid}"]`);
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+        allButtons.forEach(el => {
+            el.disabled = true;
+            el.classList.add('opacity-60');
+        });
+
+        try {
+            const headers = {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-TOKEN': csrfToken,
+            };
+            const options = { method: 'PATCH', headers, keepalive: true };
+
+            if (explicitIsSent !== null) {
+                headers['Content-Type'] = 'application/json';
+                options.body = JSON.stringify({ is_sent: explicitIsSent });
+            }
+
+            const response = await fetch(url, options);
+            const payload = await response.json();
+            if (!response.ok) {
+                if (showToast) showGuestToast(payload.message || 'Gagal memperbarui status kirim.');
+                return;
+            }
+
+            const isSent = Boolean(payload?.data?.is_sent);
+            applySentButtonState(guestUlid, isSent);
+
+            if (showToast) {
+                showGuestToast(payload.message || 'Status kirim diperbarui.');
+            }
+        } catch (error) {
+            if (showToast) showGuestToast('Koneksi bermasalah, silakan coba lagi.');
+        } finally {
+            allButtons.forEach(el => {
+                el.disabled = false;
+                el.classList.remove('opacity-60');
+            });
+        }
+    }
+
+    async function toggleGuestSentAsync(event, form) {
+        event.preventDefault();
+        const btn = form.querySelector('button[data-sent-btn]');
+        if (!btn || btn.disabled) return;
+        await sendGuestSentRequest(btn.dataset.sentBtn, form.action, null, true);
+    }
+
+    function executeShareAction(action) {
+        if (action.mode === 'wa') {
+            window.open(action.waUrl, '_blank', 'noopener,noreferrer');
+        } else {
+            adminCopy(action.copyText, action.copyLabel);
+        }
+    }
+
+    function handleGuestShareAction(event, action) {
+        const canMark = action.canMark !== false;
+        const btn = document.querySelector(`button[data-sent-btn="${action.guestUlid}"]`);
+        const alreadySent = !btn || btn.dataset.isSent === '1';
+
+        if (!canMark || alreadySent) {
+            if (action.mode === 'wa') {
+                return true; // let browser follow <a> natively
+            }
+            executeShareAction(action);
+            return false;
+        }
+
+        event.preventDefault();
+        openShareSentModal(action);
+        return false;
+    }
+
+    function openShareSentModal(action) {
+        pendingShareAction = action;
+        const modal = document.getElementById('share-sent-modal');
+        const backdrop = document.getElementById('share-sent-backdrop');
+        const panel = document.getElementById('share-sent-panel');
+        const titleEl = document.getElementById('share-sent-title');
+        const guestEl = document.getElementById('share-sent-guest');
+        const proceedBtn = document.getElementById('share-sent-proceed');
+        const checkbox = document.getElementById('share-sent-checkbox');
+
+        const titleMap = {
+            wa: 'Kirim Undangan via WhatsApp',
+            copy_wa: 'Salin Teks Undangan WA',
+            copy_link: 'Salin Link Undangan',
+        };
+        const btnMap = {
+            wa: 'Buka WhatsApp ↗',
+            copy_wa: 'Salin Teks',
+            copy_link: 'Salin Link',
+        };
+
+        titleEl.textContent = titleMap[action.mode] || 'Bagikan Undangan';
+        guestEl.textContent = action.guestName;
+        proceedBtn.textContent = btnMap[action.mode] || 'Lanjutkan';
+        checkbox.checked = false;
+
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        document.body.classList.add('overflow-hidden');
+
+        requestAnimationFrame(() => {
+            backdrop.classList.remove('opacity-0');
+            panel.classList.remove('opacity-0', 'scale-95');
+            panel.classList.add('opacity-100', 'scale-100');
+        });
+    }
+
+    function closeShareSentModal() {
+        const modal = document.getElementById('share-sent-modal');
+        const backdrop = document.getElementById('share-sent-backdrop');
+        const panel = document.getElementById('share-sent-panel');
+
+        backdrop.classList.add('opacity-0');
+        panel.classList.remove('opacity-100', 'scale-100');
+        panel.classList.add('opacity-0', 'scale-95');
+
+        setTimeout(() => {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            document.body.classList.remove('overflow-hidden');
+            pendingShareAction = null;
+        }, 180);
+    }
+
+    function proceedShareSentModal() {
+        if (!pendingShareAction) return;
+        const action = pendingShareAction;
+        const shouldMarkSent = Boolean(document.getElementById('share-sent-checkbox')?.checked);
+
+        closeShareSentModal();
+        executeShareAction(action);
+
+        if (shouldMarkSent) {
+            sendGuestSentRequest(action.guestUlid, action.toggleUrl, true, action.mode === 'wa');
+        }
+    }
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && pendingShareAction) {
+            closeShareSentModal();
+        }
+    });
+
     function showGuestToast(message) {
         const toast = document.getElementById('admin-toast');
         if (!toast) return;

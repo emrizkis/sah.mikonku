@@ -152,6 +152,26 @@ class AdminPanelTest extends TestCase
             ->assertSee('Tamu Aurelia')
             ->assertDontSee('Bapak Sari');
 
+        // Async toggle sent returns JSON without full-page redirect
+        $guestAurelia = $invitation->guests()->where('name', 'Tamu Aurelia')->firstOrFail();
+        $this->actingAs($admin)
+            ->patchJson("{$this->adminHost}/invitations/{$invitation->ulid}/guests/{$guestAurelia->ulid}/toggle")
+            ->assertOk()
+            ->assertJsonPath('data.id', $guestAurelia->ulid)
+            ->assertJsonPath('data.is_sent', true);
+
+        $this->assertTrue($guestAurelia->refresh()->is_sent);
+
+        // Explicit is_sent=true (used by auto-mark on Share/WA click) stays idempotent
+        $this->actingAs($admin)
+            ->patchJson("{$this->adminHost}/invitations/{$invitation->ulid}/guests/{$guestAurelia->ulid}/toggle", [
+                'is_sent' => true,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.is_sent', true);
+
+        $this->assertTrue($guestAurelia->refresh()->is_sent);
+
         $rsvp = InvitationRsvp::query()->create([
             'invitation_id' => $invitation->id,
             'guest_name' => 'Bapak Andi',
@@ -182,6 +202,31 @@ class AdminPanelTest extends TestCase
         $this->actingAs($admin)
             ->get("{$this->adminHost}/invitations/{$invitation->ulid}/guests")
             ->assertOk()
-            ->assertSee('Bapak Andi');
+            ->assertSee('Bapak Andi')
+            ->assertSee('id="share-sent-modal"', false);
+    }
+
+    public function test_guest_list_pagination_renders_indonesian_labels(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $invitation = Invitation::factory()->create(['slug' => 'paginated-couple']);
+
+        $rawNames = collect(range(1, 30))
+            ->map(fn (int $i) => "Tamu Ke-{$i}")
+            ->implode("\n");
+
+        $this->actingAs($admin)
+            ->post("{$this->adminHost}/invitations/{$invitation->ulid}/guests/bulk", [
+                'raw_names' => $rawNames,
+            ])
+            ->assertRedirect();
+
+        $this->actingAs($admin)
+            ->get("{$this->adminHost}/invitations/{$invitation->ulid}/guests")
+            ->assertOk()
+            ->assertSee('Sebelumnya')
+            ->assertSee('Berikutnya')
+            ->assertDontSee('pagination.next')
+            ->assertDontSee('pagination.previous');
     }
 }

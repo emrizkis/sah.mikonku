@@ -107,6 +107,15 @@ class GuestService
         return $this->guests->update($guest, ['is_sent' => ! $guest->is_sent]);
     }
 
+    public function setSent(InvitationGuest $guest, bool $isSent): InvitationGuest
+    {
+        if ($guest->is_sent === $isSent) {
+            return $guest;
+        }
+
+        return $this->guests->update($guest, ['is_sent' => $isSent]);
+    }
+
     public function delete(InvitationGuest $guest): void
     {
         $this->guests->delete($guest);

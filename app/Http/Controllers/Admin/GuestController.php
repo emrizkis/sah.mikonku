@@ -12,6 +12,7 @@ use App\Models\InvitationGuest;
 use App\Models\User;
 use App\Services\GuestService;
 use App\Services\InvitationUrlBuilder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -79,14 +80,29 @@ class GuestController extends Controller
         return back()->with('status', "{$count} tamu berhasil diimpor.");
     }
 
-    public function toggleSent(Invitation $invitation, InvitationGuest $guest): RedirectResponse
+    public function toggleSent(Request $request, Invitation $invitation, InvitationGuest $guest): RedirectResponse|JsonResponse
     {
         Gate::authorize('manageGuests', $invitation);
         abort_unless($guest->invitation_id === $invitation->id, 404);
 
-        $this->service->toggleSent($guest);
+        $updated = $request->has('is_sent')
+            ? $this->service->setSent($guest, $request->boolean('is_sent'))
+            : $this->service->toggleSent($guest);
+        $message = $updated->is_sent
+            ? "Tamu \"{$updated->name}\" ditandai sudah dikirim."
+            : "Status kirim tamu \"{$updated->name}\" diubah menjadi belum dikirim.";
 
-        return back()->with('status', "Status kirim tamu \"{$guest->name}\" diperbarui.");
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => $message,
+                'data' => [
+                    'id' => $updated->ulid,
+                    'is_sent' => (bool) $updated->is_sent,
+                ],
+            ]);
+        }
+
+        return back()->with('status', $message);
     }
 
     public function destroy(Invitation $invitation, InvitationGuest $guest): RedirectResponse

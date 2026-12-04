@@ -50,12 +50,16 @@ class InvitationUrlBuilder
         $eventsBlock = $this->formatEventsBlock($invitation);
         $couple = $invitation->couple_display_name;
         $venueSummary = $this->formatVenueSummary($invitation);
+        $openingGreeting = $this->normalizeInlineGreeting($invitation->opening_greeting);
+        $closingGreeting = $this->normalizeInlineGreeting($invitation->closing_greeting);
 
         $customTemplate = trim((string) ($invitation->whatsapp_template ?? ''));
         if ($customTemplate !== '') {
             return strtr($customTemplate, [
                 '{guest_name}' => $cleanGuest,
                 '{couple_name}' => $couple,
+                '{opening_greeting}' => $openingGreeting,
+                '{closing_greeting}' => $closingGreeting,
                 '{events}' => $eventsBlock,
                 '{link}' => $link,
                 '{venue_name}' => (string) ($invitation->venue_name ?? ''),
@@ -72,9 +76,15 @@ class InvitationUrlBuilder
             'Kepada Yth.',
             'Bapak/Ibu/Saudara/i',
             "*{$cleanGuest}*",
-            '',
-            "Perkenankan kami mengundang Bapak/Ibu/Saudara/i untuk menghadiri acara {$eventNames} pernikahan kami pada:",
         ];
+
+        if ($openingGreeting !== '') {
+            $lines[] = '';
+            $lines[] = $openingGreeting;
+        }
+
+        $lines[] = '';
+        $lines[] = "Perkenankan kami mengundang Bapak/Ibu/Saudara/i untuk menghadiri acara {$eventNames} pernikahan kami pada:";
 
         if ($eventsBlock !== '') {
             $lines[] = '';
@@ -89,6 +99,12 @@ class InvitationUrlBuilder
         $lines[] = 'Kami sangat menghargai kesediaan Bapak/Ibu/Saudara/i untuk membantu kami mempersiapkan acara ini dengan lebih baik dengan mengisi formulir kehadiran yang terdapat pada undangan.';
         $lines[] = '';
         $lines[] = 'Merupakan suatu kebahagiaan untuk kami apabila Bapak/Ibu/Saudara/i dapat hadir dan memberikan doa restu. Terima kasih atas perhatiannya.';
+
+        if ($closingGreeting !== '') {
+            $lines[] = '';
+            $lines[] = $closingGreeting;
+        }
+
         $lines[] = '';
         $lines[] = 'Salam hangat,';
         $lines[] = $couple;
@@ -157,6 +173,15 @@ class InvitationUrlBuilder
         }
 
         return $name !== '' ? $name : $address;
+    }
+
+    private function normalizeInlineGreeting(?string $greeting): string
+    {
+        if ($greeting === null) {
+            return '';
+        }
+
+        return trim((string) preg_replace('/\s+/u', ' ', $greeting));
     }
 
     private function humanizeEventTitle(string $title): string
